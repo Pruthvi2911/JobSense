@@ -292,3 +292,23 @@ test('match forwards the request id to the AI service', async () => {
   });
   assert.equal(match.mock.calls[0].arguments[3], 'abc-123');
 });
+
+test('CORS preflight (OPTIONS) requests do not use up the rate limit', async () => {
+  mock.method(aiClient, 'matchResume', async () => AI_RESULT);
+  const app = await startApp({ rateLimits: { match: { windowMs: 60_000, max: 1 } } });
+  try {
+    const preflight = await fetch(`${app.url}/api/v1/match/jobs`, {
+      method: 'OPTIONS',
+      headers: { Origin: 'http://localhost:5501', 'Access-Control-Request-Method': 'POST' },
+    });
+    assert.equal(preflight.status, 204);
+    const res = await fetch(`${app.url}/api/v1/match/jobs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resumeText: RESUME_TEXT }),
+    });
+    assert.equal(res.status, 200);
+  } finally {
+    await app.close();
+  }
+});
