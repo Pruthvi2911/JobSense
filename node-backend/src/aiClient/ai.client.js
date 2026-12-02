@@ -47,12 +47,13 @@ const getIndexCount = async () => {
  * RAG match: FastAPI retrieves the top jobs from ChromaDB and asks the LLM to explain them.
  * @param {string} resumeText
  * @param {{tags?: string[], location?: string, posted_after?: number}} [filters]
+ * @param {number} [topK] how many jobs to return (1-10)
  * @returns {Promise<{llm_status: string, results: object[]}>}
  */
-const matchResume = async (resumeText, filters) => {
+const matchResume = async (resumeText, filters, topK = 10) => {
   const { data } = await axios.post(
     `${baseUrl}/match`,
-    { resume_text: resumeText, top_k: 5, filters },
+    { resume_text: resumeText, top_k: topK, filters },
     { timeout: 60000 }
   );
   return data;

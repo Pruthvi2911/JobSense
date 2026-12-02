@@ -59,3 +59,20 @@ test('escapeRegex: user input is matched literally', () => {
   assert.ok(!pattern.test('C (senior)'));
   assert.doesNotThrow(() => new RegExp(escapeRegex('*'), 'i'));
 });
+
+const { parseTopK } = require('../src/match/match.controller');
+
+test('parseTopK: defaults to 10 and accepts 1-10 as numbers or numeric strings', () => {
+  assert.equal(parseTopK(undefined), 10);
+  assert.equal(parseTopK(null), 10);
+  assert.equal(parseTopK('5'), 5);
+  assert.equal(parseTopK(7), 7);
+  assert.equal(parseTopK(1), 1);
+  assert.equal(parseTopK(10), 10);
+});
+
+test('parseTopK: rejects out-of-range or non-integer values with a 400', () => {
+  for (const bad of [0, 11, -1, 'abc', 5.5, '5.5', '']) {
+    assert.throws(() => parseTopK(bad), (err) => err.statusCode === 400, String(bad));
+  }
+});

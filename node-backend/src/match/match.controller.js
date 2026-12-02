@@ -36,9 +36,26 @@ const buildFilters = (filters = {}) => {
   return Object.keys(out).length ? out : undefined;
 };
 
-// POST /api/v1/match/jobs  body: { resumeId } or { resumeText }, plus optional filters
+const TOP_K_DEFAULT = 10;
+const TOP_K_MAX = 10; // the AI service's /match caps top_k at 10
+
+/**
+ * How many jobs to return: a whole number from 1 to 10 (numeric strings allowed), default 10.
+ * @throws {ApiError} 400 for anything else
+ */
+const parseTopK = (value) => {
+  if (value === undefined || value === null) return TOP_K_DEFAULT;
+  const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  if (!Number.isInteger(n) || n < 1 || n > TOP_K_MAX) {
+    throw new ApiError(400, `topK must be a whole number from 1 to ${TOP_K_MAX}.`);
+  }
+  return n;
+};
+
+// POST /api/v1/match/jobs  body: { resumeId } or { resumeText }, plus optional filters and topK
 const matchJobsController = async (req, res) => {
-  const { resumeId, resumeText, filters } = req.body || {};
+  const { resumeId, resumeText, filters, topK } = req.body || {};
+  const k = parseTopK(topK);
 
   let text = resumeText;
   if (resumeId) {
@@ -57,7 +74,7 @@ const matchJobsController = async (req, res) => {
 
   let result;
   try {
-    result = await aiClient.matchResume(text, aiFilters);
+    result = await aiClient.matchResume(text, aiFilters, k);
   } catch (err) {
     logger.error(`AI service /match failed: ${err.message}`);
     if (err.response) throw new ApiError(502, 'The AI service returned an error while matching.');
@@ -73,4 +90,4 @@ const matchJobsController = async (req, res) => {
   });
 };
 
-module.exports = { matchJobsController, buildFilters };
+module.exports = { matchJobsController, buildFilters, parseTopK };

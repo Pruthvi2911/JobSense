@@ -53,7 +53,7 @@ test('POST /match/jobs with resumeText forwards text and filters to the AI servi
   assert.equal(res.status, 200);
   assert.equal(body.llmStatus, 'ok');
   assert.equal(body.data[0].title, 'Python Dev');
-  assert.deepEqual(match.mock.calls[0].arguments, [
+  assert.deepEqual(match.mock.calls[0].arguments.slice(0, 2), [
     RESUME_TEXT,
     { tags: ['python', 'django'], posted_after: 1790000000 },
   ]);
@@ -175,5 +175,88 @@ test('GET /jobs/recent defaults a bad limit to 20 and caps a huge one at 50', as
     assert.equal(res.status, 200, query);
     assert.equal(calls.limit, expected, query);
     mock.restoreAll();
+  }
+});
+
+// ---------- hardening: topK, helmet, rate limits, trust proxy ----------
+const { createApp } = require('../src/app');
+
+/** Starts a throwaway app with the given overrides; returns its base URL and a close function. */
+const startApp = async (overrides) => {
+  const s = createApp(overrides).listen(0);
+  await new Promise((resolve) => s.once('listening', resolve));
+  return { url: `http://127.0.0.1:${s.address().port}`, close: () => new Promise((r) => s.close(r)) };
+};
+
+test('POST /match/jobs forwards topK to the AI service', async () => {
+  const match = mock.method(aiClient, 'matchResume', async () => AI_RESULT);
+  const res = await postJson('/api/v1/match/jobs', { resumeText: RESUME_TEXT, topK: 3 });
+  assert.equal(res.status, 200);
+  assert.equal(match.mock.calls[0].arguments[2], 3);
+});
+
+test('POST /match/jobs defaults topK to 10 and rejects 11 with 400', async () => {
+  const match = mock.method(aiClient, 'matchResume', async () => AI_RESULT);
+  await postJson('/api/v1/match/jobs', { resumeText: RESUME_TEXT });
+  assert.equal(match.mock.calls[0].arguments[2], 10);
+
+  const res = await postJson('/api/v1/match/jobs', { resumeText: RESUME_TEXT, topK: 11 });
+  assert.equal(res.status, 400);
+});
+
+test('security headers from helmet are set', async () => {
+  const res = await fetch(`${baseUrl}/health`);
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(res.headers.get('x-powered-by'), null);
+});
+
+test('match rate limit returns a JSON 429 after the limit', async () => {
+  mock.method(aiClient, 'matchResume', async () => AI_RESULT);
+  const app = await startApp({ rateLimits: { match: { windowMs: 60_000, max: 2 } } });
+  try {
+    const send = () =>
+      fetch(`${app.url}/api/v1/match/jobs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resumeText: RESUME_TEXT }),
+      });
+    assert.equal((await send()).status, 200);
+    assert.equal((await send()).status, 200);
+    const limited = await send();
+    assert.equal(limited.status, 429);
+    const body = await limited.json();
+    assert.equal(body.success, false);
+    assert.match(body.message, /Too many requests/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('upload rate limit applies to /resume/upload', async () => {
+  const app = await startApp({ rateLimits: { upload: { windowMs: 60_000, max: 1 } } });
+  try {
+    const send = () => fetch(`${app.url}/api/v1/resume/upload`, { method: 'POST', body: new FormData() });
+    assert.equal((await send()).status, 400); // no file, but counted
+    assert.equal((await send()).status, 429);
+  } finally {
+    await app.close();
+  }
+});
+
+test('behind a proxy, the rate limit is per client (X-Forwarded-For), not per proxy', async () => {
+  mock.method(aiClient, 'matchResume', async () => AI_RESULT);
+  const app = await startApp({ trustProxy: 1, rateLimits: { match: { windowMs: 60_000, max: 1 } } });
+  try {
+    const send = (ip) =>
+      fetch(`${app.url}/api/v1/match/jobs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+        body: JSON.stringify({ resumeText: RESUME_TEXT }),
+      });
+    assert.equal((await send('203.0.113.1')).status, 200);
+    assert.equal((await send('203.0.113.2')).status, 200);
+    assert.equal((await send('203.0.113.1')).status, 429);
+  } finally {
+    await app.close();
   }
 });

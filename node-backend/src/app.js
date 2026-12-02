@@ -3,54 +3,63 @@ const express = require('express');
 // reach the error handler instead of crashing the process.
 require('express-async-errors');
 const cors = require('cors');
+const helmet = require('helmet');
 const config = require('./config');
 const logger = require('./utils/logger');
 const { errorConverter, errorHandler, ApiError } = require('./middlewares/errorHandler');
-const v1ApiRoutes = require('./routes'); // Import the main router
+const { createLimiter } = require('./middlewares/rateLimits');
+const v1ApiRoutes = require('./routes');
 
-const app = express();
+/**
+ * Builds the Express app. `overrides` exists so tests can use tiny rate limits
+ * or turn on proxy mode without touching the shared config.
+ * @param {{ trustProxy?: number|boolean, rateLimits?: { upload?: object, match?: object } }} [overrides]
+ */
+const createApp = (overrides = {}) => {
+  const app = express();
+  const limits = {
+    upload: { ...config.rateLimits.upload, ...(overrides.rateLimits && overrides.rateLimits.upload) },
+    match: { ...config.rateLimits.match, ...(overrides.rateLimits && overrides.rateLimits.match) },
+  };
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+  // Behind a load balancer every request comes from the proxy's IP. Trusting one hop
+  // makes req.ip (and so the rate limits) use the real client from X-Forwarded-For.
+  app.set('trust proxy', overrides.trustProxy ?? (config.env === 'production' ? 1 : false));
 
-app.use(cors());
-// app.options('*', cors());
+  app.use(helmet());
+  app.use(cors(config.corsOrigin ? { origin: config.corsOrigin } : undefined));
+  app.use(express.json({ limit: '1mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-app.use((req, res, next) => {
-  logger.debug(`REQ: ${req.method} ${req.originalUrl} ${req.ip}`);
-  next();
-});
+  app.use((req, res, next) => {
+    logger.debug(`REQ: ${req.method} ${req.originalUrl} ${req.ip}`);
+    next();
+  });
 
-app.get('/', (req, res) => {
-  res.send(`JobSense Backend API is running in ${config.env} mode.`);
-});
+  app.get('/', (req, res) => {
+    res.send(`JobSense Backend API is running in ${config.env} mode.`);
+  });
 
-app.get('/health', (req, res) => {
-  res.status(200).json({ status: 'healthy', timestamp: new Date().toISOString() });
-});
+  app.get('/health', (req, res) => {
+    res.status(200).json({ status: 'healthy', timestamp: new Date().toISOString() });
+  });
 
-// Mount main API routes v1
-app.use('/api/v1', v1ApiRoutes); // All API routes will be prefixed with /api/v1
+  app.use('/api/v1/resume/upload', createLimiter(limits.upload));
+  app.use('/api/v1/match', createLimiter(limits.match));
+  app.use('/api/v1', v1ApiRoutes);
 
-// Example of throwing an ApiError (for testing the error handler)
-// app.get('/error-test', (req, res) => {
-//   throw new ApiError(400, 'This is a test API error!');
-// });
-// app.get('/server-error-test', (req, res) => {
-//   throw new Error('This is a generic server error!');
-// });
+  // 404 for anything unmatched; must come before the error handlers
+  app.use((req, res, next) => {
+    next(new ApiError(404, 'Resource not found on this server.'));
+  });
 
+  app.use(errorConverter);
+  app.use(errorHandler);
 
-// Handle 404 Not Found for any other route AFTER actual routes
-// IMPORTANT: This 404 handler must come BEFORE the global error handlers
-app.use((req, res, next) => {
-  next(new ApiError(404, 'Resource not found on this server.'));
-});
+  return app;
+};
 
-// Convert error to ApiError, if needed
-app.use(errorConverter);
-
-// Global error handler
-app.use(errorHandler);
+const app = createApp();
 
 module.exports = app;
+module.exports.createApp = createApp;
