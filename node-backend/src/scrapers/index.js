@@ -1,17 +1,8 @@
-// Import your specific scraper/client modules
-const remoteOkClient = require('./remoteOkClient'); // Updated name
+const remoteOkClient = require('./remoteOkClient');
 
-// An array of all scraper/client functions you want to be able to run.
-const allScrapers = [
-  remoteOkClient.fetchRemoteOkAPI, // Updated function name
-];
-
-// A map by SOURCE_NAME.
-const scrapersBySource = {
-  [remoteOkClient.SOURCE_NAME]: remoteOkClient.fetchRemoteOkAPI, // Updated
+// Every scraper, keyed by its source name. Add new sources here.
+const allScrapers = {
+  [remoteOkClient.SOURCE_NAME]: remoteOkClient.fetchRemoteOkAPI,
 };
 
-module.exports = {
-  allScrapers,
-  scrapersBySource,
-};
+module.exports = { allScrapers };

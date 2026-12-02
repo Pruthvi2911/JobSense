@@ -10,17 +10,14 @@ const enumerateErrorFormat = winston.format((info) => {
 
 const logger = winston.createLogger({
   level: config.env === 'development' ? 'debug' : 'info',
+  silent: config.env === 'test',
   format: winston.format.combine(
     enumerateErrorFormat(),
     config.env === 'development' ? winston.format.colorize() : winston.format.uncolorize(),
     winston.format.splat(),
     winston.format.printf(({ level, message }) => `${level}: ${message}`)
   ),
-  transports: [
-    new winston.transports.Console({
-      stderrLevels: ['error'],
-    }),
-  ],
+  transports: [new winston.transports.Console({ stderrLevels: ['error'] })],
 });
 
 module.exports = logger;

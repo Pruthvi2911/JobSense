@@ -27,8 +27,9 @@ const buildFilters = (filters = {}) => {
 
   const posted = filters.postedAfter;
   if (posted !== undefined && posted !== null && posted !== '') {
-    const seconds = typeof posted === 'number' ? posted : Math.floor(Date.parse(posted) / 1000);
-    if (!Number.isFinite(seconds)) throw new ApiError(400, 'filters.postedAfter must be a date or epoch seconds.');
+    const isEpoch = typeof posted === 'number' || /^\d+$/.test(String(posted).trim());
+    const seconds = isEpoch ? Number(posted) : Math.floor(Date.parse(posted) / 1000);
+    if (!Number.isFinite(seconds) || seconds < 0) throw new ApiError(400, 'filters.postedAfter must be a date or epoch seconds.');
     out.posted_after = seconds;
   }
 
@@ -72,4 +73,4 @@ const matchJobsController = async (req, res) => {
   });
 };
 
-module.exports = { matchJobsController };
+module.exports = { matchJobsController, buildFilters };
