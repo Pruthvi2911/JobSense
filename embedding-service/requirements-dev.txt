@@ -1,0 +1,11 @@
+# Test dependencies. The tests use a fake embedding model, so sentence-transformers/torch
+# are not needed; ChromaDB runs in memory and the LLM is stubbed.
+fastapi
+pydantic
+python-dotenv
+numpy
+chromadb==1.5.9
+langchain-core==1.8.0
+langchain-openai==1.7.4
+httpx>=0.27
+pytest>=8
