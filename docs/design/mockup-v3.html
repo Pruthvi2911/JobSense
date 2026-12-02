@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JobSense: v3 mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0d0d0d;
+    --paper: #ffffff;
+    --mute: #8a8a8a;
+    --line: #0d0d0d;
+    --soft: #e7e7e7;
+    --red: #ff2a14;
+    --sans: "Inter Tight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    --pad: 20px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  body { font-family: var(--sans); color: var(--ink); background: var(--paper); font-size: 17px; line-height: 1.35; letter-spacing: -.01em; }
+  button, input, select { font: inherit; color: inherit; letter-spacing: inherit; }
+  :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  .mono { font-family: var(--mono); font-size: 12px; letter-spacing: 0; line-height: 1.5; text-transform: uppercase; }
+  .mute { color: var(--mute); }
+
+  .banner { background: var(--ink); color: #fff; padding: 5px var(--pad); }
+
+  /* ---------- Header: logo and nav at one size (inactive = grey) ---------- */
+  header { display: grid; grid-template-columns: 1fr 1fr; align-items: baseline; padding: 14px var(--pad) 12px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--paper); z-index: 10; }
+  .brand { display: flex; gap: 22px; align-items: baseline; font-size: 28px; font-weight: 500; letter-spacing: -.035em; }
+  .brand button { background: none; border: 0; cursor: pointer; color: var(--mute); padding: 0; }
+  .brand button[aria-current="true"], .brand button:hover { color: var(--ink); }
+  .brand sup { font-family: var(--mono); font-size: 11px; vertical-align: 12px; margin-left: 2px; letter-spacing: 0; }
+  .meta { display: flex; justify-content: flex-end; gap: 28px; }
+
+  /* ---------- Hero: split screen ---------- */
+  .hero { display: grid; grid-template-columns: 1fr 1fr; min-height: calc(100vh - 140px); border-bottom: 1px solid var(--line); }
+  .hero-left { padding: var(--pad); display: flex; flex-direction: column; justify-content: space-between; border-right: 1px solid var(--line); }
+  .hero h1 { font-size: clamp(56px, 7.4vw, 128px); line-height: .92; font-weight: 500; letter-spacing: -.055em; max-width: 9.5em; }
+  .hero h1 em { font-style: normal; color: var(--red); }
+  .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--pad); border-top: 1px solid var(--line); padding-top: 12px; }
+  .how p:last-child { font-size: 15px; margin-top: 6px; max-width: 22ch; }
+
+  .hero-right { background: var(--red); color: #fff; display: flex; flex-direction: column; justify-content: space-between; padding: var(--pad); cursor: pointer; position: relative; transition: background .2s; }
+  .hero-right.over { background: var(--ink); }
+  .hero-right .top { display: flex; justify-content: space-between; }
+  .drop-word { font-size: clamp(120px, 16vw, 280px); line-height: .8; font-weight: 500; letter-spacing: -.07em; }
+  .drop-sub { font-size: 22px; letter-spacing: -.02em; margin-top: 14px; max-width: 18ch; }
+  .hero-right .bottom { display: flex; justify-content: space-between; align-items: end; gap: 20px; }
+  .pill { border: 1px solid currentColor; background: transparent; border-radius: 999px; padding: 10px 20px; font-size: 17px; cursor: pointer; white-space: nowrap; }
+  .pill:hover { background: #fff; color: var(--red); }
+  .privacy { max-width: 30ch; }
+
+  /* ---------- Ticker of real (indexed) job titles ---------- */
+  .ticker { border-bottom: 1px solid var(--line); overflow: hidden; white-space: nowrap; padding: 10px 0; }
+  .ticker-track { display: inline-block; animation: tick 60s linear infinite; }
+  .ticker span { font-size: 22px; letter-spacing: -.02em; margin-right: 40px; }
+  .ticker span b { font-weight: 400; color: var(--mute); }
+  @keyframes tick { to { transform: translateX(-50%); } }
+
+  /* ---------- Progress ---------- */
+  .progress { min-height: calc(100vh - 100px); display: flex; flex-direction: column; justify-content: space-between; padding: var(--pad); }
+  .progress-now { font-size: clamp(56px, 9vw, 160px); line-height: .9; font-weight: 500; letter-spacing: -.06em; }
+  .progress-now .dot { color: var(--red); }
+  .progress-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--pad); border-top: 1px solid var(--line); padding-top: 12px; }
+  .progress-list div { color: var(--mute); }
+  .progress-list div.on { color: var(--ink); }
+  .progress-list div.on .mono::after { content: " ●"; color: var(--red); }
+  .progress-list div.done .mono::after { content: " ✓"; }
+  .progress-list p { font-size: 22px; letter-spacing: -.02em; margin-top: 4px; }
+
+  /* ---------- Results ---------- */
+  .resultbar { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: var(--pad); padding: 14px var(--pad); border-bottom: 1px solid var(--line); align-items: end; }
+  .resultbar .who { font-size: 22px; letter-spacing: -.02em; }
+  .resultbar .who .links { display: flex; gap: 14px; margin-top: 4px; }
+  .resultbar .links button { background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .resultbar label { display: flex; flex-direction: column; gap: 4px; }
+  .resultbar input, .resultbar select { border: 0; border-bottom: 1px solid var(--ink); padding: 4px 0; background: transparent; border-radius: 0; font-size: 17px; }
+  .resultbar input:focus, .resultbar select:focus { outline: none; border-bottom: 1px solid var(--red); }
+  .resume-text { grid-column: 1 / -1; font-size: 15px; color: #444; white-space: pre-wrap; max-width: 80ch; }
+
+  .listhead { display: grid; grid-template-columns: 70px minmax(0, 5fr) 2fr 1.3fr 1.6fr 92px; gap: var(--pad); padding: 28px var(--pad) 8px; border-bottom: 1px solid var(--line); align-items: end; }
+  .listhead h2 { grid-column: 1 / 3; font-size: clamp(48px, 6vw, 96px); font-weight: 500; letter-spacing: -.055em; line-height: .9; }
+  .listhead h2 sup { font-family: var(--mono); font-size: 14px; vertical-align: top; letter-spacing: 0; color: var(--red); margin-left: 6px; }
+
+  .list { list-style: none; }
+  .row { border-bottom: 1px solid var(--line); }
+  .row-main { display: grid; grid-template-columns: 70px minmax(0, 5fr) 2fr 1.3fr 1.6fr 92px; gap: var(--pad); padding: 16px var(--pad); align-items: start; cursor: pointer; transition: background .12s, color .12s; }
+  .row-main:hover, .row.open .row-main { background: var(--red); color: #fff; }
+  .row-main:hover .mute, .row.open .row-main .mute { color: rgba(255,255,255,.75); }
+  .row-main:hover .bar i, .row.open .bar i { background: #fff; }
+  .row-main:hover .bar, .row.open .bar { background: rgba(255,255,255,.35); }
+  .t { font-size: 28px; line-height: 1.05; letter-spacing: -.035em; font-weight: 500; }
+  .why { font-size: 15px; margin-top: 8px; max-width: 58ch; }
+  .miss { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag { border: 1px solid currentColor; border-radius: 999px; padding: 1px 10px; font-size: 13px; }
+  .cell { font-size: 17px; padding-top: 6px; }
+  .score { padding-top: 0; }
+  .pct { font-size: 44px; line-height: 1; letter-spacing: -.05em; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .bar { height: 3px; background: var(--soft); margin-top: 10px; }
+  .bar i { display: block; height: 100%; background: var(--red); }
+  .save { justify-self: end; border: 1px solid currentColor; background: transparent; border-radius: 999px; padding: 6px 14px; cursor: pointer; font-size: 15px; }
+  .save[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .row-main:hover .save[aria-pressed="true"], .row.open .save[aria-pressed="true"] { background: #fff; color: var(--red); border-color: #fff; }
+
+  .detail { display: none; grid-template-columns: 70px minmax(0, 5fr) 4.9fr 92px; gap: var(--pad); padding: 22px var(--pad) 34px; border-top: 1px solid var(--line); }
+  .row.open .detail { display: grid; }
+  .detail .body { grid-column: 2; font-size: 22px; line-height: 1.25; letter-spacing: -.02em; max-width: 34ch; }
+  .detail .side { grid-column: 3; display: flex; flex-direction: column; gap: 18px; }
+  .detail .side .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .apply { align-self: flex-start; background: var(--ink); color: #fff; text-decoration: none; border-radius: 999px; padding: 12px 22px; font-size: 17px; }
+  .apply:hover { background: var(--red); }
+
+  .empty { padding: 60px var(--pad); font-size: 40px; letter-spacing: -.04em; line-height: 1; max-width: 18ch; }
+  footer { display: grid; grid-template-columns: 1fr 1fr; padding: 14px var(--pad) 40px; gap: var(--pad); }
+  footer p:last-child { text-align: right; }
+
+  @media (max-width: 900px) {
+    header { grid-template-columns: 1fr; gap: 6px; }
+    .meta { justify-content: flex-start; }
+    .hero { grid-template-columns: 1fr; }
+    .hero-left { border-right: 0; border-bottom: 1px solid var(--line); gap: 60px; }
+    .hero-right { min-height: 70vh; }
+    .how, .progress-list { grid-template-columns: 1fr; }
+    .resultbar { grid-template-columns: 1fr 1fr; }
+    .resultbar .who { grid-column: 1 / -1; }
+    .listhead > :not(h2) { display: none; }
+    .listhead h2 { grid-column: 1 / -1; }
+    .row-main { grid-template-columns: 34px 1fr auto; }
+    .row-main .cell { display: none; }
+    .row-main .score { display: block; grid-column: 2; }
+    .row-main .save { grid-column: 3; grid-row: 1; }
+    .detail { grid-template-columns: 1fr; }
+    .detail .body, .detail .side { grid-column: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="banner mono">Mockup v3 · sample data · click the red half or "Try a sample resume", then hover / click rows, save, filter</div>
+
+<header>
+  <div class="brand">
+    <span>JobSense</span>
+    <button id="navMatches" aria-current="true">Matches</button>
+    <button id="navSaved" aria-current="false">Saved<sup id="savedCount">0</sup></button>
+  </div>
+  <div class="meta mono">
+    <span>1,284 jobs indexed</span>
+    <span>Source: Remote OK</span>
+    <span>Updated 2h ago</span>
+    <span id="clock">--:--</span>
+  </div>
+</header>
+
+<main>
+  <section id="home">
+    <div class="hero">
+      <div class="hero-left">
+        <h1>Find the remote jobs your resume is <em>actually</em> good for.</h1>
+        <div class="how">
+          <div><p class="mono mute">(01) Read</p><p>We pull the text out of your PDF.</p></div>
+          <div><p class="mono mute">(02) Rank</p><p>Meaning + keyword search across every live job.</p></div>
+          <div><p class="mono mute">(03) Explain</p><p>Why each one fits, and what skills you're missing.</p></div>
+        </div>
+      </div>
+
+      <div class="hero-right" id="drop" role="button" tabindex="0" aria-label="Upload your resume PDF">
+        <div class="top mono"><span>Upload</span><span>PDF · max 5 MB</span></div>
+        <div>
+          <div class="drop-word">Drop.</div>
+          <p class="drop-sub">Your resume here, or click anywhere to browse.</p>
+        </div>
+        <div class="bottom">
+          <p class="mono privacy">Resumes are deleted after 30 days. Saved jobs stay in this browser.</p>
+          <button class="pill" id="sampleBtn">Try a sample resume →</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ticker" aria-hidden="true"><div class="ticker-track" id="ticker"></div></div>
+  </section>
+
+  <section class="progress" id="progress" hidden aria-live="polite">
+    <p class="mono mute">Working on Sample resume</p>
+    <p class="progress-now" id="progressNow">Reading your resume<span class="dot">.</span></p>
+    <div class="progress-list">
+      <div data-i="0"><p class="mono">(01) Read</p><p>Reading the PDF</p></div>
+      <div data-i="1"><p class="mono">(02) Rank</p><p>Finding the best jobs</p></div>
+      <div data-i="2"><p class="mono">(03) Explain</p><p>Writing explanations</p></div>
+    </div>
+  </section>
+
+  <section id="results" hidden>
+    <div class="resultbar" id="controls">
+      <div class="who">
+        <span class="mono mute">Resume</span><br>Sample resume — Alex Rivera
+        <div class="links mono">
+          <button id="viewText" aria-expanded="false">View text</button>
+          <button id="replaceBtn">Replace</button>
+          <button id="startOver">Start over</button>
+        </div>
+      </div>
+      <label><span class="mono mute">Tags</span><input id="fTags" placeholder="python, react"></label>
+      <label><span class="mono mute">Posted</span>
+        <select id="fPosted"><option value="0">Any time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label>
+      <label><span class="mono mute">Sort</span>
+        <select id="fSort"><option value="match">Best match</option><option value="new">Newest</option></select></label>
+      <p class="resume-text" id="resumeText" hidden>Alex Rivera, full-stack developer, 4 years.
+Python, Django, Django REST Framework, PostgreSQL, React, TypeScript, Docker, AWS (EC2, S3), GitHub Actions CI.
+Built a booking API serving 20k users; led the migration from jQuery to React…</p>
+    </div>
+
+    <div class="listhead">
+      <h2 id="listTitle">Matches<sup id="countSup">06</sup></h2>
+      <span class="mono mute">Location</span>
+      <span class="mono mute">Posted</span>
+      <span class="mono mute">Match</span>
+      <span></span>
+    </div>
+    <ol class="list" id="list"></ol>
+
+    <footer class="mono mute">
+      <p>Jobs from Remote OK. Match % = how close the job text is to your resume, not a hiring prediction.</p>
+      <p>JobSense · RAG job matcher</p>
+    </footer>
+  </section>
+</main>
+
+<script>
+const JOBS = [
+  { id: 1, title: "Backend Engineer, Payments", company: "Ledgerline", loc: "Remote, EU", days: 2, sim: .87, tags: ["python","django","postgresql","aws"],
+    why: "Your Django REST and PostgreSQL work maps directly onto their payments API, and you've run services on AWS like they do.",
+    more: "They're splitting a Django monolith into services. Your booking API is the closest thing in this list. The one gap: an on-call rotation.",
+    missing: ["Kafka","Terraform","on-call"] },
+  { id: 2, title: "Full-Stack Developer", company: "Northwind Health", loc: "Remote, US/EU", days: 5, sim: .84, tags: ["react","typescript","python","docker"],
+    why: "React + TypeScript on the front, Python on the back. Your stack, nearly one-for-one.",
+    more: "They want people who own features end to end. Your jQuery-to-React migration is exactly the story they'd ask about.",
+    missing: ["GraphQL","HIPAA"] },
+  { id: 3, title: "Python Developer, Data APIs", company: "Quanta Labs", loc: "Worldwide", days: 1, sim: .81, tags: ["python","fastapi","postgresql"],
+    why: "Python APIs over PostgreSQL. FastAPI instead of Django, but the concepts carry over.",
+    more: "More data pipelines than product features. Your SQL helps; streaming isn't on your resume yet.",
+    missing: ["FastAPI","Airflow","Spark"] },
+  { id: 4, title: "Senior Frontend Engineer", company: "Arcadia", loc: "Remote, Americas", days: 12, sim: .74, tags: ["react","typescript","next.js"],
+    why: "Strong React/TypeScript overlap, but it's a senior, front-end-only role.",
+    more: "They ask for 6+ years and deep Next.js. You have 4 and lean full-stack. A stretch, but the core matches.",
+    missing: ["Next.js","design systems"] },
+  { id: 5, title: "DevOps Engineer", company: "Cirrus", loc: "Remote, EU", days: 3, sim: .66, tags: ["aws","docker","kubernetes","terraform"],
+    why: "You use Docker, AWS and CI, but this role is mostly infrastructure you haven't owned.",
+    more: "A good move toward platform work. Expect Kubernetes and Terraform questions.",
+    missing: ["Kubernetes","Terraform","Prometheus"] },
+  { id: 6, title: "Software Engineer, Growth", company: "Brightpath", loc: "Worldwide", days: 20, sim: .63, tags: ["python","react","sql"],
+    why: "General product engineering in Python and React. Overlaps on stack, less on domain.",
+    more: "Lots of A/B testing and analytics, which your resume doesn't mention.",
+    missing: ["A/B testing","Amplitude"] },
+];
+const TICKER = ["Backend Engineer|Ledgerline", "Product Designer|Mono", "Data Engineer|Quanta Labs", "Frontend Engineer|Arcadia", "DevOps Engineer|Cirrus", "iOS Developer|Pomelo", "ML Engineer|Northwind", "Support Lead|Brightpath", "Staff Engineer|Fieldwork"];
+
+const $ = (s) => document.querySelector(s);
+const saved = new Map(), opened = new Set();
+let view = "matches";
+const show = (id, on) => { $(id).hidden = !on; };
+const pad = (n) => String(n).padStart(2, "0");
+
+const tick = TICKER.map(t => { const [a, b] = t.split("|"); return `<span>${a} <b>${b} ↗</b></span>`; }).join("");
+$("#ticker").innerHTML = tick + tick;
+const clock = () => { const d = new Date(); $("#clock").textContent = `${pad(d.getHours())}:${pad(d.getMinutes())} Local`; };
+clock(); setInterval(clock, 30000);
+
+function runSample() {
+  show("#home", false); show("#results", false); show("#progress", true); window.scrollTo(0, 0);
+  const words = ["Reading your resume", "Searching 1,284 jobs", "Writing explanations"];
+  const items = [...document.querySelectorAll(".progress-list div")];
+  items.forEach(d => d.className = "");
+  words.forEach((w, i) => setTimeout(() => {
+    if (i) items[i-1].className = "done";
+    items[i].className = "on";
+    $("#progressNow").innerHTML = `${w}<span class="dot">.</span>`;
+  }, i * 800));
+  setTimeout(() => { show("#progress", false); show("#results", true); view = "matches"; render(); }, words.length * 800 + 300);
+}
+
+function filtered() {
+  const tags = $("#fTags").value.toLowerCase().split(",").map(t => t.trim()).filter(Boolean);
+  const days = +$("#fPosted").value;
+  let jobs = JOBS.filter(j => (!tags.length || tags.some(t => j.tags.includes(t))) && (!days || j.days <= days));
+  if ($("#fSort").value === "new") jobs = [...jobs].sort((a, b) => a.days - b.days);
+  return jobs;
+}
+
+function row(j, i) {
+  const open = opened.has(j.id), s = saved.has(j.id), pct = Math.round(j.sim * 100);
+  return `<li class="row ${open ? "open" : ""}">
+    <div class="row-main" role="button" tabindex="0" aria-expanded="${open}" data-open="${j.id}">
+      <span class="mono">(${pad(i + 1)})</span>
+      <div>
+        <div class="t">${j.title}</div>
+        <div class="mute" style="font-size:15px;margin-top:2px">${j.company}</div>
+        <div class="why">${j.why}</div>
+        <div class="miss">${j.missing.slice(0, 4).map(m => `<span class="tag">− ${m}</span>`).join("")}</div>
+      </div>
+      <span class="cell">${j.loc}</span>
+      <span class="cell mono" style="padding-top:10px">${j.days}d ago</span>
+      <div class="cell score"><div class="pct">${pct}%</div><div class="bar"><i style="width:${pct}%"></i></div></div>
+      <button class="save" aria-pressed="${s}" data-save="${j.id}">${s ? "Saved" : "Save"}</button>
+    </div>
+    <div class="detail">
+      <span></span>
+      <p class="body">${j.more}</p>
+      <div class="side">
+        <div><span class="mono mute">Tags</span><div class="tags">${j.tags.map(t => `<span class="tag">${t}</span>`).join("")}</div></div>
+        <div><span class="mono mute">Missing skills</span><div class="tags">${j.missing.map(t => `<span class="tag">− ${t}</span>`).join("")}</div></div>
+        <a class="apply" href="#" onclick="return false">Apply on Remote OK ↗</a>
+      </div>
+    </div>
+  </li>`;
+}
+
+function render() {
+  $("#savedCount").textContent = saved.size;
+  $("#navMatches").setAttribute("aria-current", view === "matches");
+  $("#navSaved").setAttribute("aria-current", view === "saved");
+  const isSaved = view === "saved";
+  show("#controls", !isSaved);
+  const jobs = isSaved ? [...saved.values()].reverse() : filtered();
+  $("#listTitle").firstChild.textContent = isSaved ? "Saved" : "Matches";
+  $("#countSup").textContent = pad(jobs.length);
+  $("#list").innerHTML = jobs.length ? jobs.map(row).join("")
+    : `<li class="empty">${isSaved ? "Nothing saved yet." : "No matches. Loosen a filter."}</li>`;
+}
+
+document.addEventListener("click", (e) => {
+  const s = e.target.closest("[data-save]");
+  if (s) { e.stopPropagation(); const j = JOBS.find(x => x.id == s.dataset.save); saved.has(j.id) ? saved.delete(j.id) : saved.set(j.id, j); render(); return; }
+  const o = e.target.closest("[data-open]");
+  if (o) { const id = +o.dataset.open; opened.has(id) ? opened.delete(id) : opened.add(id); render(); }
+});
+document.addEventListener("keydown", (e) => {
+  const o = e.target.closest?.("[data-open], #drop");
+  if (o && !e.target.closest("[data-save]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); o.click(); }
+});
+$("#drop").onclick = runSample;
+$("#sampleBtn").onclick = (e) => { e.stopPropagation(); runSample(); };
+$("#replaceBtn").onclick = runSample;
+$("#startOver").onclick = () => { show("#results", false); show("#home", true); opened.clear(); view = "matches"; render(); };
+$("#viewText").onclick = (e) => { const t = $("#resumeText"); t.hidden = !t.hidden; e.target.setAttribute("aria-expanded", !t.hidden); e.target.textContent = t.hidden ? "View text" : "Hide text"; };
+["#fTags", "#fPosted", "#fSort"].forEach(s => $(s).addEventListener("input", render));
+$("#navMatches").onclick = () => { view = "matches"; if (!$("#results").hidden) render(); };
+$("#navSaved").onclick = () => { view = "saved"; show("#home", false); show("#progress", false); show("#results", true); render(); };
+["dragover", "dragenter"].forEach(ev => $("#drop").addEventListener(ev, (e) => { e.preventDefault(); $("#drop").classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => $("#drop").addEventListener(ev, (e) => { e.preventDefault(); $("#drop").classList.remove("over"); if (ev === "drop") runSample(); }));
+render();
+</script>
+</body>
+</html>
