@@ -8,6 +8,12 @@ const router = express.Router();
 // Admin only (X-Admin-Token); normally the server's scheduler does this.
 router.post('/scrape', requireAdmin, jobController.scrapeJobsController);
 
+// GET /api/v1/jobs/stats - { totalJobs, lastUpdated } for the site header
+router.get('/stats', jobController.getStatsController);
+
+// GET /api/v1/jobs/recent?limit=20 (max 50) - newest jobs for the home page ticker
+router.get('/recent', jobController.getRecentController);
+
 // GET /api/v1/jobs?isRemote=true&searchTerm=developer&page=1&limit=20
 router.get('/', jobController.getJobsController);
 

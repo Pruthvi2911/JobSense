@@ -93,4 +93,24 @@ const getJobs = async (filters = {}, { page = 1, limit = 10 } = {}) => {
   }
 };
 
-module.exports = { triggerScraping, buildJobQuery, getJobs };
+/**
+ * Numbers for the site header: how many jobs are indexed and when the newest one was scraped.
+ * @returns {Promise<{ totalJobs: number, lastUpdated: string|null }>}
+ */
+const getStats = async () => {
+  const [totalJobs, newest] = await Promise.all([
+    Job.estimatedDocumentCount(),
+    Job.findOne({}).sort({ scrapedAt: -1 }).select('scrapedAt').lean(),
+  ]);
+  return { totalJobs, lastUpdated: newest && newest.scrapedAt ? new Date(newest.scrapedAt).toISOString() : null };
+};
+
+/**
+ * The most recently scraped jobs, for the home page ticker.
+ * @param {number} limit
+ * @returns {Promise<Array<{ title: string, company: string, url: string }>>}
+ */
+const getRecent = (limit) =>
+  Job.find({}).sort({ scrapedAt: -1 }).limit(limit).select('title company url -_id').lean();
+
+module.exports = { triggerScraping, buildJobQuery, getJobs, getStats, getRecent };

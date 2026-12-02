@@ -120,3 +120,60 @@ test('POST /resume/upload rejects a corrupted PDF with 400, not 500', async () =
   const res = await fetch(`${baseUrl}/api/v1/resume/upload`, { method: 'POST', body: form });
   assert.equal(res.status, 400);
 });
+
+// ---------- job stats and recent jobs (for the header and the ticker) ----------
+const Job = require('../src/db/models/Job.model');
+
+/** Records every call in a Mongoose-style query chain and resolves to `result` on .lean(). */
+const chain = (result, calls = {}) => {
+  const q = {};
+  for (const name of ['sort', 'select', 'limit']) {
+    q[name] = (arg) => {
+      calls[name] = arg;
+      return q;
+    };
+  }
+  q.lean = async () => result;
+  return q;
+};
+
+test('GET /jobs/stats returns the job count and the newest scrapedAt', async () => {
+  mock.method(Job, 'estimatedDocumentCount', async () => 1284);
+  mock.method(Job, 'findOne', () => chain({ scrapedAt: new Date('2026-12-01T10:00:00Z') }));
+
+  const res = await fetch(`${baseUrl}/api/v1/jobs/stats`);
+  assert.equal(res.status, 200);
+  assert.deepEqual((await res.json()).data, { totalJobs: 1284, lastUpdated: '2026-12-01T10:00:00.000Z' });
+});
+
+test('GET /jobs/stats with no jobs returns lastUpdated null', async () => {
+  mock.method(Job, 'estimatedDocumentCount', async () => 0);
+  mock.method(Job, 'findOne', () => chain(null));
+
+  const body = await (await fetch(`${baseUrl}/api/v1/jobs/stats`)).json();
+  assert.deepEqual(body.data, { totalJobs: 0, lastUpdated: null });
+});
+
+test('GET /jobs/recent returns title, company and url, newest first', async () => {
+  const calls = {};
+  const rows = [{ title: 'Backend Engineer', company: 'Acme', url: 'https://remoteok.com/1' }];
+  mock.method(Job, 'find', () => chain(rows, calls));
+
+  const res = await fetch(`${baseUrl}/api/v1/jobs/recent?limit=5`);
+  assert.equal(res.status, 200);
+  assert.deepEqual((await res.json()).data, rows);
+  assert.equal(calls.limit, 5);
+  assert.deepEqual(calls.sort, { scrapedAt: -1 });
+  assert.equal(calls.select, 'title company url -_id');
+});
+
+test('GET /jobs/recent defaults a bad limit to 20 and caps a huge one at 50', async () => {
+  for (const [query, expected] of [['?limit=abc', 20], ['', 20], ['?limit=100000', 50], ['?limit=-3', 20]]) {
+    const calls = {};
+    mock.method(Job, 'find', () => chain([], calls));
+    const res = await fetch(`${baseUrl}/api/v1/jobs/recent${query}`);
+    assert.equal(res.status, 200, query);
+    assert.equal(calls.limit, expected, query);
+    mock.restoreAll();
+  }
+});

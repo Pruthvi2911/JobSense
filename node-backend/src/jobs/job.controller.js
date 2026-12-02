@@ -63,4 +63,22 @@ const getJobsController = async (req, res) => {
   });
 };
 
-module.exports = { scrapeJobsController, getJobsController, summarizeScrapeResults };
+const RECENT_DEFAULT = 20;
+const RECENT_MAX = 50;
+
+const getStatsController = async (req, res) => {
+  res.status(200).json({ success: true, data: await jobService.getStats() });
+};
+
+const getRecentController = async (req, res) => {
+  const limit = Math.min(toPositiveInt(req.query.limit, RECENT_DEFAULT), RECENT_MAX);
+  res.status(200).json({ success: true, data: await jobService.getRecent(limit) });
+};
+
+module.exports = {
+  scrapeJobsController,
+  getJobsController,
+  getStatsController,
+  getRecentController,
+  summarizeScrapeResults,
+};
