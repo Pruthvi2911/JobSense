@@ -33,10 +33,13 @@ def embed_resume(text: str) -> list[float]:
     """Resumes are longer than the model's 256-token window, so we embed
     ~150-word chunks, average them, and normalise back to length 1."""
     words = text.split()
+    if not words:
+        raise ValueError("Resume text is empty.")
     chunks = [" ".join(words[i:i + CHUNK_WORDS]) for i in range(0, len(words), CHUNK_WORDS)]
     vectors = np.array(vector_store.embed_many(chunks))
     mean = vectors.mean(axis=0)
-    return (mean / np.linalg.norm(mean)).tolist()
+    norm = np.linalg.norm(mean)
+    return (mean / norm if norm else mean).tolist()
 
 
 def build_where(filters: dict | None) -> dict | None:

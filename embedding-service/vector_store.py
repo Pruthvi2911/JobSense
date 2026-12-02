@@ -2,7 +2,7 @@
 ChromaDB access for JobSense.
 
 One persistent Chroma client, one collection called "jobs".
-We always pass our own embeddings (from embeddings.get_embedding), so Chroma
+We always pass our own embeddings (from the sentence-transformers model), so Chroma
 never loads its own embedding model.
 """
 import logging
@@ -11,7 +11,7 @@ import re
 
 import chromadb
 
-from embeddings import get_embedding, load_model
+import embeddings
 
 logger = logging.getLogger(__name__)
 
@@ -41,18 +41,10 @@ def get_collection():
     return _collection
 
 
-def embed(text: str) -> list[float]:
-    """Embed text with the service's existing sentence-transformers model."""
-    vector = get_embedding(text)
-    if not vector:
-        raise ValueError("Embedding failed")
-    return vector
-
-
 def embed_many(texts: list[str]) -> list[list[float]]:
     """Embed many texts in one batched call (same model, much faster than one by one)."""
-    vectors = load_model().encode(texts, batch_size=32, show_progress_bar=False)
-    return [v.tolist() for v in vectors]
+    vectors = embeddings.load_model().encode(texts, batch_size=32, show_progress_bar=False)
+    return [[float(x) for x in v] for v in vectors]
 
 
 def tag_key(tag: str) -> str:
