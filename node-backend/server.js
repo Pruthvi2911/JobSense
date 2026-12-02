@@ -3,57 +3,71 @@ const app = require('./src/app');
 const config = require('./src/config');
 const logger = require('./src/utils/logger');
 const connectDB = require('./src/db/connect');
+const Job = require('./src/db/models/Job.model');
+const jobService = require('./src/jobs/job.service');
+const { createScrapeScheduler } = require('./src/jobs/scheduler');
 
 let server;
+let scheduler;
+
+const startScheduler = async () => {
+  if (config.scrapeIntervalHours <= 0) {
+    logger.info('Scrape scheduler off (SCRAPE_INTERVAL_HOURS is 0).');
+    return;
+  }
+  scheduler = createScrapeScheduler({
+    runScrape: () => jobService.triggerScraping(),
+    intervalMs: config.scrapeIntervalHours * 60 * 60 * 1000,
+  });
+  scheduler.start();
+  logger.info(`Scraping RemoteOK every ${config.scrapeIntervalHours} h.`);
+
+  // A fresh database has nothing to match against, so fill it right away.
+  if ((await Job.estimatedDocumentCount()) === 0) {
+    logger.info('No jobs in the database yet: running a first scrape now.');
+    scheduler.runNow();
+  }
+};
 
 const startServer = async () => {
   try {
-    // Connect to MongoDB
     await connectDB();
-
-    // Start the Express server
     server = app.listen(config.port, () => {
-      logger.info(`Server is running on port ${config.port}`);
-      logger.info(`Access it at http://localhost:${config.port}`);
+      logger.info(`Server is running on http://localhost:${config.port}`);
     });
+    await startScheduler();
   } catch (error) {
-    logger.error('Failed to start server:', error);
+    logger.error(`Failed to start server: ${error.message}`);
     process.exit(1);
   }
 };
+
+const shutdown = (exitCode) => {
+  if (scheduler) scheduler.stop();
+  const closeDb = () =>
+    mongoose.connection
+      .close()
+      .then(() => logger.info('MongoDB connection closed.'))
+      .catch((err) => logger.error(`Error closing MongoDB connection: ${err.message}`))
+      .finally(() => process.exit(exitCode));
+
+  if (server) server.close(closeDb);
+  else closeDb();
+};
+
+process.on('uncaughtException', (error) => {
+  logger.error(`UNCAUGHT EXCEPTION: ${error.stack || error}`);
+  shutdown(1);
+});
+process.on('unhandledRejection', (reason) => {
+  logger.error(`UNHANDLED REJECTION: ${reason && reason.stack ? reason.stack : reason}`);
+  shutdown(1);
+});
+['SIGTERM', 'SIGINT'].forEach((signal) => {
+  process.on(signal, () => {
+    logger.info(`${signal} received. Shutting down gracefully...`);
+    shutdown(0);
+  });
+});
 
 startServer();
-
-const unexpectedErrorHandler = (error) => {
-  logger.error('UNHANDLED ERROR:', error);
-  if (server) {
-    server.close(() => {
-      logger.info('Server closed due to unhandled error');
-      process.exit(1);
-    });
-  } else {
-    process.exit(1);
-  }
-};
-
-process.on('uncaughtException', unexpectedErrorHandler);
-process.on('unhandledRejection', unexpectedErrorHandler);
-
-process.on('SIGTERM', () => {
-  logger.info('SIGTERM received. Shutting down gracefully...');
-  if (server) {
-    server.close(() => {
-      logger.info('Server closed.');
-      // mongoose.connection.close(false, () => { // Mongoose 6+ doesn't need callback
-      mongoose.connection.close().then(() => {
-        logger.info('MongoDB connection closed.');
-        process.exit(0);
-      }).catch(err => {
-        logger.error('Error closing MongoDB connection during SIGTERM:', err);
-        process.exit(1);
-      });
-    });
-  } else {
-    process.exit(0);
-  }
-});

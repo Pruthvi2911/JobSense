@@ -4,8 +4,20 @@ const path = require('path');
 // Load .env file from the root of node-backend
 dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env') });
 
+const env = process.env.NODE_ENV || 'development';
+
+const numberFromEnv = (name, fallback) => {
+  const raw = process.env[name];
+  const n = Number(raw);
+  return raw !== undefined && raw !== '' && Number.isFinite(n) && n >= 0 ? n : fallback;
+};
+
 const config = {
-  env: process.env.NODE_ENV || 'development',
+  env,
+  // Required header value for POST /jobs/scrape. Empty means manual scraping is disabled.
+  adminToken: process.env.ADMIN_TOKEN || '',
+  // Hours between automatic RemoteOK scrapes. 0 turns the scheduler off.
+  scrapeIntervalHours: numberFromEnv('SCRAPE_INTERVAL_HOURS', env === 'production' ? 6 : 0),
   port: process.env.PORT || 3000,
   mongo: {
     uri: process.env.MONGO_URI,

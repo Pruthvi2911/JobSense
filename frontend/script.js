@@ -69,57 +69,16 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
     
-    // --- Function to trigger background job update (API scrape) ---
-    async function triggerInitialJobDataUpdate() {
-        updateAutoFetchStatus('Updating job listings...', true); // Show "Updating..." with spinner
-        let finalStatusMessage = 'Job listings updated successfully.'; // Optimistic default
-        let updateError = false;
-
-        try {
-            const response = await fetch(`${backendUrl}/jobs/scrape`, { method: 'POST' });
-            if (response.ok) {
-                const result = await response.json();
-                if (result.success && result.data && Array.isArray(result.data) && result.data.length > 0 && result.data[0]) {
-                    const item = result.data[0];
-                    if (item.status === 'success' || item.status === 'success_mocked') {
-                        // Log details for dev, but keep UI message simple
-                        console.log(`Job Update Details: Source records: ${item.jobsFound}, Added: ${item.jobsAdded}, Existed: ${item.jobsAlreadyExisted}, Index Failed: ${item.jobsFailedToIndex}`);
-                    } else if (item.error) {
-                        finalStatusMessage = `Job update issue: ${item.error}`;
-                        updateError = true;
-                    }
-                } else if (!result.success && result.message) {
-                     finalStatusMessage = `Job update issue: ${result.message}`;
-                     updateError = true;
-                }
-            } else {
-                finalStatusMessage = `Job data update failed: Server responded with ${response.status}.`;
-                updateError = true;
-            }
-        } catch (error) {
-            finalStatusMessage = `Failed to update job listings: ${error.message}`;
-            console.error('Initial Job Data Update Error:', error);
-            updateError = true;
-        }
-        updateAutoFetchStatus(finalStatusMessage, false); // Update to final message and hide spinner
-        if(updateError && jobResultsPlaceholder) {
-            jobResultsPlaceholder.textContent = "Could not update job listings. Please ensure backend services are running and try refreshing."
-        }
-    }
-
     // --- Function to handle initial page load ---
     async function initializePage() {
-        updateAutoFetchStatus('Initializing JobSense...', false); // No spinner initially
+        // Jobs are scraped on a schedule by the server now, not on every page load.
+        updateAutoFetchStatus('', false);
         if (jobResultsPlaceholder) {
             jobResultsPlaceholder.textContent = 'Upload a resume and click "Match Jobs" to see results.';
             jobResultsPlaceholder.style.display = 'block';
         }
         jobResultsEl.innerHTML = ''; // Clear any job cards
         jobResultsEl.appendChild(jobResultsPlaceholder); // Ensure placeholder is the only content
-
-        // Trigger the job data update in the background.
-        // This will show "Updating..." and then "Job listings updated successfully."
-        await triggerInitialJobDataUpdate(); 
     }
 
     // --- Resume Upload Logic ---
