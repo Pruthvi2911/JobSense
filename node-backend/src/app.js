@@ -8,6 +8,7 @@ const config = require('./config');
 const logger = require('./utils/logger');
 const { errorConverter, errorHandler, ApiError } = require('./middlewares/errorHandler');
 const { createLimiter } = require('./middlewares/rateLimits');
+const requestId = require('./middlewares/requestId');
 const v1ApiRoutes = require('./routes');
 
 /**
@@ -26,13 +27,19 @@ const createApp = (overrides = {}) => {
   // makes req.ip (and so the rate limits) use the real client from X-Forwarded-For.
   app.set('trust proxy', overrides.trustProxy ?? (config.env === 'production' ? 1 : false));
 
+  app.use(requestId);
   app.use(helmet());
   app.use(cors(config.corsOrigin ? { origin: config.corsOrigin } : undefined));
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
+  // One log line per finished request: method, path, status, duration and request id.
   app.use((req, res, next) => {
-    logger.debug(`REQ: ${req.method} ${req.originalUrl} ${req.ip}`);
+    const start = process.hrtime.bigint();
+    res.on('finish', () => {
+      const ms = Number(process.hrtime.bigint() - start) / 1e6;
+      logger.info(`${req.method} ${req.originalUrl} ${res.statusCode} ${ms.toFixed(0)}ms id=${req.id}`);
+    });
     next();
   });
 

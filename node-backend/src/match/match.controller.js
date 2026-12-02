@@ -74,7 +74,7 @@ const matchJobsController = async (req, res) => {
 
   let result;
   try {
-    result = await aiClient.matchResume(text, aiFilters, k);
+    result = await aiClient.matchResume(text, aiFilters, k, req.id);
   } catch (err) {
     logger.error(`AI service /match failed: ${err.message}`);
     if (err.response) throw new ApiError(502, 'The AI service returned an error while matching.');

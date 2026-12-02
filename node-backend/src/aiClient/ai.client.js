@@ -48,13 +48,14 @@ const getIndexCount = async () => {
  * @param {string} resumeText
  * @param {{tags?: string[], location?: string, posted_after?: number}} [filters]
  * @param {number} [topK] how many jobs to return (1-10)
+ * @param {string} [requestId] forwarded as X-Request-Id so both services log the same id
  * @returns {Promise<{llm_status: string, results: object[]}>}
  */
-const matchResume = async (resumeText, filters, topK = 10) => {
+const matchResume = async (resumeText, filters, topK = 10, requestId) => {
   const { data } = await axios.post(
     `${baseUrl}/match`,
     { resume_text: resumeText, top_k: topK, filters },
-    { timeout: 60000 }
+    { timeout: 60000, headers: requestId ? { 'X-Request-Id': requestId } : {} }
   );
   return data;
 };

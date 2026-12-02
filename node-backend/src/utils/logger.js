@@ -13,9 +13,14 @@ const logger = winston.createLogger({
   silent: config.env === 'test',
   format: winston.format.combine(
     enumerateErrorFormat(),
-    config.env === 'development' ? winston.format.colorize() : winston.format.uncolorize(),
     winston.format.splat(),
-    winston.format.printf(({ level, message }) => `${level}: ${message}`)
+    // Production logs are JSON so a log platform can search and filter them.
+    config.env === 'production'
+      ? winston.format.combine(winston.format.timestamp(), winston.format.json())
+      : winston.format.combine(
+          config.env === 'development' ? winston.format.colorize() : winston.format.uncolorize(),
+          winston.format.printf(({ level, message }) => `${level}: ${message}`)
+        )
   ),
   transports: [new winston.transports.Console({ stderrLevels: ['error'] })],
 });

@@ -260,3 +260,35 @@ test('behind a proxy, the rate limit is per client (X-Forwarded-For), not per pr
     await app.close();
   }
 });
+
+// ---------- request IDs ----------
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+test('responses carry a generated X-Request-Id', async () => {
+  const res = await fetch(`${baseUrl}/health`);
+  assert.match(res.headers.get('x-request-id'), UUID);
+});
+
+test('a valid incoming X-Request-Id is echoed back', async () => {
+  const res = await fetch(`${baseUrl}/health`, { headers: { 'X-Request-Id': 'abc-123' } });
+  assert.equal(res.headers.get('x-request-id'), 'abc-123');
+});
+
+test('an unsafe or oversized incoming X-Request-Id is replaced', async () => {
+  for (const bad of ['bad id', 'x'.repeat(65), '<script>']) {
+    const res = await fetch(`${baseUrl}/health`, { headers: { 'X-Request-Id': bad } });
+    const id = res.headers.get('x-request-id');
+    assert.notEqual(id, bad);
+    assert.match(id, UUID);
+  }
+});
+
+test('match forwards the request id to the AI service', async () => {
+  const match = mock.method(aiClient, 'matchResume', async () => AI_RESULT);
+  await fetch(`${baseUrl}/api/v1/match/jobs`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Request-Id': 'abc-123' },
+    body: JSON.stringify({ resumeText: RESUME_TEXT }),
+  });
+  assert.equal(match.mock.calls[0].arguments[3], 'abc-123');
+});

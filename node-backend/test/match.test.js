@@ -76,3 +76,11 @@ test('parseTopK: rejects out-of-range or non-integer values with a 400', () => {
     assert.throws(() => parseTopK(bad), (err) => err.statusCode === 400, String(bad));
   }
 });
+
+const Resume = require('../src/db/models/Resume.model');
+
+test('Resume documents expire 30 days after createdAt (TTL index)', () => {
+  const ttl = Resume.schema.indexes().find(([fields]) => fields.createdAt === 1);
+  assert.ok(ttl, 'expected an index on createdAt');
+  assert.equal(ttl[1].expireAfterSeconds, 30 * 24 * 60 * 60);
+});
