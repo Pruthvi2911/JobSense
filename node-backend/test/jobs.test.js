@@ -70,3 +70,14 @@ test('mapRemoteOkEntry: maps a valid entry and rejects incomplete ones', () => {
   assert.equal(mapRemoteOkEntry({ ...entry, url: undefined }), null);
   assert.equal(mapRemoteOkEntry({ legal: 'notice' }), null);
 });
+
+const { isFresh } = require('../src/scrapers/remoteOkClient');
+
+test('isFresh: jobs posted before the max age are skipped, so prune and scrape do not fight', () => {
+  const now = new Date('2026-12-06T00:00:00Z');
+  const daysAgo = (d) => ({ postedDate: new Date(now.getTime() - d * 86400000) });
+  assert.equal(isFresh(daysAgo(10), { maxAgeDays: 45, now }), true);
+  assert.equal(isFresh(daysAgo(44.9), { maxAgeDays: 45, now }), true);
+  assert.equal(isFresh(daysAgo(46), { maxAgeDays: 45, now }), false);
+  assert.equal(isFresh(daysAgo(400), { maxAgeDays: 0, now }), true); // 0 = keep forever
+});

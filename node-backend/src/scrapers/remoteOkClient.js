@@ -3,6 +3,7 @@ const cheerio = require('cheerio');
 const Job = require('../db/models/Job.model');
 const logger = require('../utils/logger');
 const aiClient = require('../aiClient/ai.client');
+const config = require('../config');
 
 const SOURCE_NAME = 'RemoteOK_API';
 const API_URL = 'https://remoteok.com/api';
@@ -48,6 +49,15 @@ const mapRemoteOkEntry = (entry) => {
 };
 
 /**
+ * True if the job is newer than the max age. Older jobs are skipped when scraping,
+ * because the scheduled prune would delete them again on the next run.
+ * @param {{ postedDate: Date }} job
+ * @param {{ maxAgeDays: number, now?: Date }} options  maxAgeDays 0 = keep everything
+ */
+const isFresh = (job, { maxAgeDays, now = new Date() }) =>
+  !maxAgeDays || now.getTime() - job.postedDate.getTime() <= maxAgeDays * 24 * 60 * 60 * 1000;
+
+/**
  * Fetches RemoteOK listings, saves the new ones to MongoDB and indexes them in ChromaDB.
  * Throws if the API request itself fails, so the caller reports the scrape as failed.
  * If indexing fails (AI service down) the job is still saved; `npm run backfill-index` fixes it later.
@@ -66,7 +76,10 @@ async function fetchRemoteOkAPI() {
 
   // The first element of the RemoteOK response is a legal notice, not a job.
   const entries = apiResponse.slice(1);
-  const jobs = entries.map(mapRemoteOkEntry).filter(Boolean);
+  const jobs = entries
+    .map(mapRemoteOkEntry)
+    .filter(Boolean)
+    .filter((job) => isFresh(job, { maxAgeDays: config.jobMaxAgeDays }));
   const stats = { jobsFound: entries.length, jobsAdded: 0, jobsAlreadyExisted: 0, jobsFailedToIndex: 0 };
 
   // One query for all known URLs instead of one findOne per job.
@@ -99,4 +112,4 @@ async function fetchRemoteOkAPI() {
   return { url: API_URL, ...stats };
 }
 
-module.exports = { fetchRemoteOkAPI, htmlToText, mapRemoteOkEntry, SOURCE_NAME };
+module.exports = { fetchRemoteOkAPI, htmlToText, mapRemoteOkEntry, isFresh, SOURCE_NAME };
