@@ -18,6 +18,8 @@ const config = {
   adminToken: process.env.ADMIN_TOKEN || '',
   // Hours between automatic RemoteOK scrapes. 0 turns the scheduler off.
   scrapeIntervalHours: numberFromEnv('SCRAPE_INTERVAL_HOURS', env === 'production' ? 6 : 0),
+  // Jobs older than this many days are deleted (RemoteOK listings expire).
+  jobMaxAgeDays: numberFromEnv('JOB_MAX_AGE_DAYS', 45),
   // Allowed browser origin for CORS (e.g. https://jobsense.example.com). Empty allows any origin.
   corsOrigin: process.env.CORS_ORIGIN || '',
   // Per-IP request limits. Uploads parse PDFs; matches call the LLM, which costs money.

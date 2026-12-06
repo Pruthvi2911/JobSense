@@ -37,6 +37,18 @@ const indexJobsBulk = async (jobs) => {
   return data;
 };
 
+/** Remove jobs from ChromaDB (and its keyword index) by id. */
+const deleteFromIndex = async (ids) => {
+  const { data } = await axios.post(`${baseUrl}/index/delete`, { ids }, { timeout: 30000 });
+  return data;
+};
+
+/** Every job id currently in ChromaDB. */
+const getIndexIds = async () => {
+  const { data } = await axios.get(`${baseUrl}/index/ids`, { timeout: 30000 });
+  return data.ids;
+};
+
 /** Number of jobs currently in ChromaDB. */
 const getIndexCount = async () => {
   const { data } = await axios.get(`${baseUrl}/index/stats`, { timeout: 10000 });
@@ -60,4 +72,12 @@ const matchResume = async (resumeText, filters, topK = 10, requestId) => {
   return data;
 };
 
-module.exports = { toIndexPayload, indexJob, indexJobsBulk, getIndexCount, matchResume };
+module.exports = {
+  toIndexPayload,
+  indexJob,
+  indexJobsBulk,
+  deleteFromIndex,
+  getIndexIds,
+  getIndexCount,
+  matchResume,
+};

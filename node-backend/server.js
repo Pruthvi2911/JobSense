@@ -6,6 +6,7 @@ const connectDB = require('./src/db/connect');
 const Job = require('./src/db/models/Job.model');
 const jobService = require('./src/jobs/job.service');
 const { createScrapeScheduler } = require('./src/jobs/scheduler');
+const { pruneStaleJobs, syncIndex } = require('./src/jobs/indexSync');
 
 let server;
 let scheduler;
@@ -15,8 +16,14 @@ const startScheduler = async () => {
     logger.info('Scrape scheduler off (SCRAPE_INTERVAL_HOURS is 0).');
     return;
   }
+  // Each run: fetch new jobs, drop expired ones, then make the search index match MongoDB.
+  const runScrape = async () => {
+    await jobService.triggerScraping();
+    if (config.jobMaxAgeDays > 0) await pruneStaleJobs({ maxAgeDays: config.jobMaxAgeDays });
+    await syncIndex();
+  };
   scheduler = createScrapeScheduler({
-    runScrape: () => jobService.triggerScraping(),
+    runScrape,
     intervalMs: config.scrapeIntervalHours * 60 * 60 * 1000,
   });
   scheduler.start();
