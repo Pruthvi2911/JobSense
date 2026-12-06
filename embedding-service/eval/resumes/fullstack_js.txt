@@ -1,0 +1,3 @@
+Lucas Ferreira. Full stack developer, 5 years.
+JavaScript everywhere: React on the front end, Node.js with Express and NestJS behind it, MongoDB and PostgreSQL for storage.
+Shipped a booking product from zero to 30k users, including the payment flow, admin dashboard and the public API.

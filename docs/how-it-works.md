@@ -1,6 +1,6 @@
 # How JobSense works
 
-> **Draft.** Sections marked **(planned)** describe work in the approved design that isn't built yet. Eval numbers are placeholders until the eval runs.
+> Sections marked **(planned)** describe work that isn't built yet. Everything else describes the code on this branch.
 
 JobSense reads your resume, finds the remote jobs that fit it best, and explains each match: why it fits, and which skills the job asks for that your resume doesn't show.
 
@@ -80,7 +80,7 @@ The average represents the *whole* resume, not just its first paragraph.
 
 **Filters** (tags, location, posted after) are applied *inside* the search, so you get the best 10 jobs *that pass the filters*, not the best 10 jobs with some removed afterwards.
 
-### Hybrid search (planned)
+### Hybrid search
 
 Embeddings capture *meaning*, but they're fuzzy on exact terms. A resume that says "Terraform" might not rank a Terraform-heavy job first, because to the model "Terraform" is just one word among many with a vague meaning.
 
@@ -115,31 +115,40 @@ The safety rails are the interesting part:
 - **Missing-skill check:** every "missing skill" the LLM lists must actually appear in that job's text as a whole word, or it's thrown away. This catches the LLM inventing requirements. It's whole-word matching, so "C" doesn't match every word containing the letter c.
 - **Prompt-injection defence:** resumes and job posts are untrusted text. Someone could put "ignore previous instructions" in a resume. So the prompt marks them as data, never instructions, and any `<resume>`/`<job>` tags inside them are stripped so the text can't "break out" of its box.
 - **Fallback:** if the LLM isn't configured, times out (20 s), hits a rate limit or returns junk, you still get the jobs, just without explanations (`llm_status: "fallback"`). Search alone is still useful.
-- **Cache (planned):** the same resume with the same jobs returns the cached explanation, with no second LLM call.
+- **Cache:** the same resume with the same jobs and model returns the cached explanation, with no second LLM call (in memory, 256 entries, 24 hours). Only complete answers are cached. `/match` reports `cached: true` and how long retrieval and the LLM took (`timings`).
 
-## 6. Measuring it (planned)
+## 6. Measuring it
 
 Without measurement, "the matches look good" is just an opinion. The eval makes it a number.
 
-- **Test data:** a frozen snapshot of about 200 real RemoteOK jobs, plus about 20 short test resumes (backend, frontend, data, DevOps, design, sales…). For each resume, the jobs that are genuinely relevant are labelled by written rules (`eval/LABELING.md`).
+- **Test data:** a frozen snapshot of 211 real Remote OK jobs, plus 20 short fictional test resumes (backend, frontend, data, DevOps, design, sales…). A job counts as relevant to a resume when its title is in one of the resume's target role families; the rules and every manual override are in `embedding-service/eval/LABELING.md` and `make_labels.py`.
 - **Metrics:**
   - **Hit rate@5:** for what share of resumes is at least one relevant job in the top 5? (Would the user see something useful without scrolling?)
   - **Recall@10:** what share of all the relevant jobs appear in the top 10?
   - **MRR (Mean Reciprocal Rank):** where does the *first* relevant job land? First place scores 1, second scores ½, third ⅓, and so on, averaged over all resumes. Higher is better.
 
-| Mode | Hit rate@5 | Recall@10 | MRR |
-|---|---|---|---|
-| Vector only | _TBD_ | _TBD_ | _TBD_ |
-| Hybrid (vector + BM25) | _TBD_ | _TBD_ | _TBD_ |
+Results (`python -m eval.run`, real model, no LLM; full table in `embedding-service/eval/results.md`):
 
-Hybrid becomes the default only if it's not worse than vector-only on MRR. Whatever the numbers are, they get reported here as they are.
+| Mode | Hit rate@5 | Recall@10 | MRR@10 |
+|---|---|---|---|
+| Vector only | 0.90 | 0.39 | 0.73 |
+| **Hybrid (vector + BM25)** | **0.95** | 0.38 | **0.81** |
+
+**What this means:**
+- **Hybrid puts a relevant job first more often** (MRR 0.73 → 0.81), and 19 of the 20 resumes see a relevant job in the top 5, up from 18.
+- **Recall barely moves:** it changes which jobs reach the very top, not how many relevant ones make the top 10.
+- **It isn't better for everyone:**
+  - It helps most where exact words matter: backend Python (0.10 → 1.00), ML engineer, engineering manager, security and recruiter.
+  - It is worse for marketing, project manager and solutions engineer. Their resumes share generic words ("campaigns", "customers", "teams") with many unrelated jobs, so keyword search pulls in noise.
+
+The rule was that hybrid becomes the default only if it's not worse on MRR. It's better, so it's the default (`RETRIEVAL_MODE=hybrid`). These are the real numbers, good and bad.
 
 ## 7. Honest limitations
 
 - **One job source:** only RemoteOK.
 - **English-only model.**
 - **The match % is semantic similarity, not a hiring prediction.** A score of 80% means "very similar text", not "80% chance of an interview".
-- **Small eval set:** about 20 resumes is enough to compare two approaches, not to make strong claims.
+- **Small eval set:** 20 resumes and 211 jobs is enough to compare two approaches, not to make strong claims. The labels judge the kind of role, not seniority or exact fit.
 - **Same model for long and short text:** resumes are much longer than queries, so we average chunks. That's a simplification.
 
 ## 8. Questions you'll likely get asked
@@ -157,7 +166,10 @@ Four ways: it only sees the retrieved jobs; ids it invents are dropped; missing 
 How aligned two vectors are, ignoring their length. 1 means the same direction (same meaning), 0 means unrelated.
 
 **Why hybrid search?**
-Embeddings are good at meaning but fuzzy on exact skill names; keyword search is the reverse. RRF combines their rankings using rank positions only, so it needs no tuning. *(Then cite your eval numbers.)*
+Embeddings are good at meaning but fuzzy on exact skill names; keyword search is the reverse. RRF combines their rankings using rank positions only, so it needs no tuning. On my eval it raised MRR@10 from 0.73 to 0.81 and hit rate@5 from 0.90 to 0.95. It's worse for a few roles with generic wording (marketing, project manager), which is why I measured it instead of assuming.
+
+**How did you evaluate retrieval?**
+A frozen snapshot of 211 real jobs, 20 test resumes, and rule-based relevance labels by role family. I measured hit rate@5, recall@10 and MRR@10 for vector-only and hybrid retrieval. The labels and scripts are in the repo, so anyone can re-run it.
 
 **What would you improve next?**
 A reranker model on the top 20 (better ranking, but more RAM and latency), more job sources, and a bigger, independently labelled eval set.

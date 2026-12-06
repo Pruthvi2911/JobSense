@@ -1,0 +1,3 @@
+Jonas Weber. Data engineer, 5 years.
+I build data pipelines and warehouses: Airflow and dbt on Snowflake, batch and streaming ingestion from Kafka, Spark jobs for the heavy lifting.
+Owned data quality checks and the semantic layer the analysts use for reporting.

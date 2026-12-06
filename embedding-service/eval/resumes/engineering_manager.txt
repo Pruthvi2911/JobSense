@@ -1,0 +1,3 @@
+Nadia Rossi. Engineering manager, 10 years in software, 4 managing.
+I lead a team of eight engineers building platform services: hiring, coaching, planning and still reviewing code.
+Background in Java and distributed systems; ran our on-call rotation and engineering hiring process.

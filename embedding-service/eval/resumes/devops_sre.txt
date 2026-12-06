@@ -1,0 +1,3 @@
+Priya Raman. Site reliability engineer, 7 years.
+I keep production healthy: Kubernetes clusters on AWS and GCP, infrastructure as code with Terraform, CI/CD pipelines in GitHub Actions and ArgoCD.
+Built our monitoring with Prometheus and Grafana, ran incident response and wrote the postmortem process. Some Go and Python for tooling.

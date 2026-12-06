@@ -1,0 +1,3 @@
+Ivan Petrov. Security engineer, 6 years.
+Application and cloud security: threat modelling, code review for vulnerabilities, penetration testing, incident response and SOC 2 compliance work.
+Wrote internal tooling in Python to detect leaked secrets.

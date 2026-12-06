@@ -1,0 +1,3 @@
+Tomas Novak. Software engineer focused on server-side systems, 6 years.
+Write most of my code in Go; before that Java and Spring. Designed gRPC and REST services handling 20k requests per second.
+Comfortable owning a service end to end: data modelling in PostgreSQL, Kafka consumers, deploys to Kubernetes, and being on call.

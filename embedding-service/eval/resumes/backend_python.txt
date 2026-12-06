@@ -1,0 +1,4 @@
+Maya Chen. Backend developer, 5 years.
+I build and run web APIs in Python, mostly Django and FastAPI, on PostgreSQL and Redis.
+At a fintech startup I owned the payments service: idempotent endpoints, background jobs with Celery, and the move from a monolith to three services.
+Comfortable with Docker, AWS (ECS, RDS, SQS) and writing tests with pytest. I care about clear API contracts and good logging.

@@ -1,0 +1,3 @@
+Kenji Watanabe. Machine learning engineer, 5 years.
+I put models into production: training pipelines in PyTorch, retrieval-augmented generation with vector databases, LLM evaluation and fine-tuning.
+Built a document Q&A system used by 2,000 employees and the evaluation harness that kept it honest.

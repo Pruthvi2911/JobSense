@@ -1,0 +1,3 @@
+Sofia Martins. Data scientist, 4 years.
+I turn messy business data into decisions: experiment design and A/B test analysis, forecasting, churn models in Python (pandas, scikit-learn) and SQL.
+Present results to non-technical stakeholders and build dashboards in Looker.

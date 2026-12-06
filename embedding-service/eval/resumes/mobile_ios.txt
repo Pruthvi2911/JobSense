@@ -1,0 +1,3 @@
+Hannah Kim. iOS developer, 6 years.
+Native apps in Swift and SwiftUI, some Objective-C maintenance. Shipped a health app with 500k downloads.
+Comfortable with Core Data, push notifications, App Store releases and working with an Android counterpart in Kotlin.

@@ -1,0 +1,3 @@
+Chloe Dubois. Technical writer, 5 years.
+I write developer documentation: API references, tutorials and guides, release notes. Comfortable reading code and working in docs-as-code with Markdown and Git.
+Also edited blog posts and product copy.

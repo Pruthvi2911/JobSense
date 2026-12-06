@@ -1,0 +1,4 @@
+Aisha Bello. Frontend engineer, 4 years.
+I build web interfaces in React and TypeScript, with Next.js for marketing pages and Vite for the app.
+Led a component library used by four teams, cared a lot about accessibility (WCAG AA) and page speed.
+I work closely with designers in Figma and write tests with Testing Library and Playwright.

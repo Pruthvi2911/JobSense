@@ -12,8 +12,14 @@ frontend (HTML/JS) ──► node-backend (Express, MongoDB) ──► embedding
 **How a match works (RAG):**
 
 1. **Index:** each scraped job is saved in MongoDB, then embedded and upserted into ChromaDB under the same id, with tags, location and posted date as filterable metadata.
-2. **Retrieve:** the resume is split into ~150-word chunks, embedded, and averaged. ChromaDB returns the top 5 jobs by cosine similarity, optionally filtered by tags, location or posted date.
-3. **Generate:** the LLM explains each retrieved job's fit and lists missing skills, using only those jobs' text. Job order always comes from retrieval, never the LLM. Missing skills not found in the job text are dropped. If the LLM is unset, slow or returns junk, the jobs come back without explanations (`llmStatus: "fallback"`).
+2. **Retrieve (hybrid):** the resume is split into ~150-word chunks, embedded, and averaged. A vector search in ChromaDB and a BM25 keyword search run over the same jobs, under the same filters (tags, location, posted date). Their rankings are merged with Reciprocal Rank Fusion and the top 10 jobs are kept.
+3. **Generate:** the LLM explains each retrieved job's fit and lists missing skills, using only those jobs' text.
+   - Job order always comes from retrieval, never the LLM.
+   - Missing skills not found in the job text are dropped.
+   - If the LLM is unset, slow or returns junk, the jobs come back without explanations (`llmStatus: "fallback"`).
+   - Repeat matches are served from a cache.
+
+**Measured, not assumed.** On a frozen eval of 211 real jobs and 20 test resumes, hybrid retrieval scores MRR@10 0.81 vs 0.73 for vector-only, and hit rate@5 0.95 vs 0.90. Details, the per-resume breakdown and where hybrid is worse: [`docs/how-it-works.md`](docs/how-it-works.md#6-measuring-it) and [`embedding-service/eval/`](embedding-service/eval/).
 
 ## Running locally
 
@@ -48,3 +54,15 @@ cd embedding-service && pip install -r requirements-dev.txt && pytest
 ```
 
 Neither suite needs MongoDB, the real embedding model or an LLM key. The Python tests run ChromaDB in memory with a small fake embedding model, so retrieval and filtering are tested for real. The LLM is stubbed.
+
+## Retrieval eval
+
+```bash
+cd embedding-service
+pip install -r requirements.txt        # needs the real embedding model
+python -m eval.run                     # scores vector vs hybrid on the frozen snapshot -> eval/results.md
+python -m eval.make_labels             # regenerate labels after editing eval/make_labels.py
+python -m eval.fetch_snapshot          # (optional) freeze a new snapshot of live Remote OK jobs
+```
+
+Job data in `eval/jobs_snapshot.json` is from [Remote OK](https://remoteok.com).
