@@ -11,6 +11,7 @@ RAG matching for JobSense.
 import logging
 import os
 import re
+import time
 
 import numpy as np
 from langchain_core.prompts import ChatPromptTemplate
@@ -21,10 +22,21 @@ import vector_store
 
 logger = logging.getLogger(__name__)
 
-CHUNK_WORDS = 150          # ~200 tokens, safely under the model's 256-token limit
+
+
+def _env_number(name: str, default: float) -> float:
+    """A positive number from the environment, or the default."""
+    try:
+        value = float(os.getenv(name, ""))
+    except ValueError:
+        return default
+    return value if value > 0 else default
+
+
+CHUNK_WORDS = int(_env_number("CHUNK_WORDS", 150))  # ~200 tokens, under the model's 256-token limit
 MAX_RESUME_CHARS = 6000    # cap what we send to the LLM
 MAX_MISSING_SKILLS = 6
-LLM_TIMEOUT_SECONDS = 20
+LLM_TIMEOUT_SECONDS = _env_number("LLM_TIMEOUT_SECONDS", 20)
 
 
 # ---------- 1. Retrieval ----------
@@ -182,9 +194,16 @@ def grounded_missing_skills(skills: list[str], job_text: str) -> list[str]:
 
 # ---------- 3. Put it together ----------
 
-def match(resume_text: str, top_k: int = 5, filters: dict | None = None) -> dict:
-    jobs = retrieve(resume_text, top_k, filters)
+def _ms_since(start: float) -> float:
+    return round((time.perf_counter() - start) * 1000, 1)
 
+
+def match(resume_text: str, top_k: int = 10, filters: dict | None = None) -> dict:
+    started = time.perf_counter()
+    jobs = retrieve(resume_text, top_k, filters)
+    retrieve_ms = _ms_since(started)
+
+    started = time.perf_counter()
     explanations = {}
     llm_status = "fallback"
     if jobs and llm_configured():
@@ -198,6 +217,7 @@ def match(resume_text: str, top_k: int = 5, filters: dict | None = None) -> dict
             logger.warning(f"LLM explanation failed, using fallback: {type(e).__name__}: {e}")
     elif jobs:
         logger.info("LLM not configured (LLM_BASE_URL / LLM_API_KEY / LLM_MODEL), using fallback.")
+    llm_ms = _ms_since(started)
 
     results = []
     for job in jobs:  # order comes from Chroma, never from the LLM
@@ -213,4 +233,10 @@ def match(resume_text: str, top_k: int = 5, filters: dict | None = None) -> dict
             "fit_explanation": exp.fit_explanation.strip() if exp else None,
             "missing_skills": grounded_missing_skills(exp.missing_skills, job["document"]) if exp else [],
         })
-    return {"llm_status": llm_status, "results": results}
+    logger.info(f"match: {len(results)} jobs, llm={llm_status}, retrieve={retrieve_ms}ms, llm={llm_ms}ms")
+    return {
+        "llm_status": llm_status,
+        "results": results,
+        "timings": {"retrieve_ms": retrieve_ms, "llm_ms": llm_ms},
+        "cached": False,
+    }

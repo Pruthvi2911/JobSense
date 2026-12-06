@@ -1,3 +1,6 @@
+import logging
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -86,3 +89,28 @@ def test_health_reports_model_and_llm_state(client, monkeypatch):
 
     monkeypatch.setattr(embeddings, "_model", None)
     assert client.get("/health").json()["status"] == "degraded"
+
+
+# ---------- request ids ----------
+
+def test_request_id_is_echoed_and_logged(client, monkeypatch, caplog):
+    monkeypatch.setattr(rag, "match", lambda *a, **k: (logging.getLogger("rag").info("matching"), {"llm_status": "fallback", "results": []})[1])
+    with caplog.at_level(logging.INFO):
+        res = client.post("/match", json={"resume_text": "cv text"}, headers={"X-Request-Id": "abc-123"})
+    assert res.headers["x-request-id"] == "abc-123"
+    assert any(getattr(r, "request_id", None) == "abc-123" for r in caplog.records)
+
+
+@pytest.mark.parametrize("bad", ["bad id", "x" * 65, "<script>"])
+def test_unsafe_request_id_is_replaced(client, bad):
+    res = client.get("/health", headers={"X-Request-Id": bad})
+    rid = res.headers["x-request-id"]
+    assert rid != bad
+    assert re.fullmatch(r"[0-9a-f]{32}", rid)
+
+
+def test_match_default_top_k_is_10(client, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(rag, "match", lambda text, top_k, filters: seen.update(top_k=top_k) or {"llm_status": "fallback", "results": []})
+    client.post("/match", json={"resume_text": "cv text"})
+    assert seen["top_k"] == 10

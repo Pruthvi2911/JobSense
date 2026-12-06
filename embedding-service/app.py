@@ -6,14 +6,19 @@ from dotenv import load_dotenv
 
 load_dotenv()  # must run before importing our modules so EMBEDDING_MODEL_NAME / CHROMA_PATH are picked up
 
-from fastapi import FastAPI, HTTPException  # noqa: E402
+from fastapi import FastAPI, HTTPException, Request  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
 import embeddings  # noqa: E402
 import rag  # noqa: E402
 import vector_store  # noqa: E402
+from request_context import install_log_record_factory, pick_request_id, request_id_var  # noqa: E402
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+install_log_record_factory()
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s [%(request_id)s] %(name)s: %(message)s",
+)
 logger = logging.getLogger(__name__)
 
 
@@ -34,6 +39,19 @@ app = FastAPI(
     version="2.0.0",
     lifespan=lifespan,
 )
+
+@app.middleware("http")
+async def request_id_middleware(request: Request, call_next):
+    """Tag the request with an id (Node's X-Request-Id when safe) for logs, and echo it back."""
+    request_id = pick_request_id(request.headers.get("x-request-id"))
+    token = request_id_var.set(request_id)
+    try:
+        response = await call_next(request)
+    finally:
+        request_id_var.reset(token)
+    response.headers["X-Request-Id"] = request_id
+    return response
+
 
 # Route handlers below are plain `def`: FastAPI runs them in a threadpool, so the
 # CPU-bound model calls and Chroma queries don't block the event loop.
@@ -118,7 +136,7 @@ class MatchFilters(BaseModel):
 
 class MatchIn(BaseModel):
     resume_text: str = Field(..., min_length=1)
-    top_k: int = Field(5, ge=1, le=10)
+    top_k: int = Field(10, ge=1, le=10)
     filters: MatchFilters | None = None
 
 

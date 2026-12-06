@@ -153,3 +153,10 @@ def test_explain_maps_short_ids_and_drops_unknown_and_duplicate_ids(indexed_jobs
     assert result[jobs[0]["job_id"]].fit_explanation == "first"
     assert result[jobs[1]["job_id"]].fit_explanation == "second"
     assert seen_prompt["text"].count("</resume>") == 1  # the injected closing tag was stripped
+
+
+def test_match_reports_timings(indexed_jobs):
+    out = rag.match(PY_RESUME, top_k=2)
+    assert set(out["timings"]) == {"retrieve_ms", "llm_ms"}
+    assert all(isinstance(v, float) and v >= 0 for v in out["timings"].values())
+    assert out["cached"] is False
