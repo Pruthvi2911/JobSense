@@ -19,6 +19,7 @@ from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
 
 import vector_store
+from rag_cache import ExplanationCache, cache_key
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,12 @@ CHUNK_WORDS = int(_env_number("CHUNK_WORDS", 150))  # ~200 tokens, under the mod
 MAX_RESUME_CHARS = 6000    # cap what we send to the LLM
 MAX_MISSING_SKILLS = 6
 LLM_TIMEOUT_SECONDS = _env_number("LLM_TIMEOUT_SECONDS", 20)
+
+# Explanations for the same resume + jobs are reused instead of calling the LLM again.
+_cache = ExplanationCache(
+    maxsize=int(_env_number("LLM_CACHE_SIZE", 256)),
+    ttl_seconds=_env_number("LLM_CACHE_TTL_SECONDS", 24 * 60 * 60),
+)
 
 
 # ---------- 1. Retrieval ----------
@@ -206,15 +213,22 @@ def match(resume_text: str, top_k: int = 10, filters: dict | None = None) -> dic
     started = time.perf_counter()
     explanations = {}
     llm_status = "fallback"
+    cached = False
     if jobs and llm_configured():
-        try:
-            explanations = explain(resume_text, jobs)
-            if len(explanations) == len(jobs):
-                llm_status = "ok"
-            elif explanations:
-                llm_status = "partial"
-        except Exception as e:
-            logger.warning(f"LLM explanation failed, using fallback: {type(e).__name__}: {e}")
+        key = cache_key(resume_text, [j["job_id"] for j in jobs], os.getenv("LLM_MODEL", ""))
+        hit = _cache.get(key)
+        if hit is not None:
+            explanations, llm_status, cached = hit, "ok", True
+        else:
+            try:
+                explanations = explain(resume_text, jobs)
+                if len(explanations) == len(jobs):
+                    llm_status = "ok"
+                    _cache.set(key, explanations)  # only complete answers are worth reusing
+                elif explanations:
+                    llm_status = "partial"
+            except Exception as e:
+                logger.warning(f"LLM explanation failed, using fallback: {type(e).__name__}: {e}")
     elif jobs:
         logger.info("LLM not configured (LLM_BASE_URL / LLM_API_KEY / LLM_MODEL), using fallback.")
     llm_ms = _ms_since(started)
@@ -233,10 +247,10 @@ def match(resume_text: str, top_k: int = 10, filters: dict | None = None) -> dic
             "fit_explanation": exp.fit_explanation.strip() if exp else None,
             "missing_skills": grounded_missing_skills(exp.missing_skills, job["document"]) if exp else [],
         })
-    logger.info(f"match: {len(results)} jobs, llm={llm_status}, retrieve={retrieve_ms}ms, llm={llm_ms}ms")
+    logger.info(f"match: {len(results)} jobs, llm={llm_status}{' (cached)' if cached else ''}, retrieve={retrieve_ms}ms, llm={llm_ms}ms")
     return {
         "llm_status": llm_status,
         "results": results,
         "timings": {"retrieve_ms": retrieve_ms, "llm_ms": llm_ms},
-        "cached": False,
+        "cached": cached,
     }

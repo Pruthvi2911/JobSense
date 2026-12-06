@@ -71,3 +71,12 @@ def indexed_jobs(collection):
     ]
     vector_store.upsert_jobs(jobs)
     return jobs
+
+
+@pytest.fixture(autouse=True)
+def fresh_explanation_cache(monkeypatch):
+    """Each test starts with an empty LLM cache, so results never leak between tests."""
+    import rag
+    import rag_cache
+
+    monkeypatch.setattr(rag, "_cache", rag_cache.ExplanationCache(maxsize=16, ttl_seconds=3600))

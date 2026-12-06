@@ -160,3 +160,38 @@ def test_match_reports_timings(indexed_jobs):
     assert set(out["timings"]) == {"retrieve_ms", "llm_ms"}
     assert all(isinstance(v, float) and v >= 0 for v in out["timings"].values())
     assert out["cached"] is False
+
+
+def test_match_uses_cache_on_repeat(indexed_jobs, monkeypatch):
+    _llm_env(monkeypatch)
+    calls = []
+
+    def fake_explain(_resume, retrieved):
+        calls.append(1)
+        return {j["job_id"]: rag.JobExplanation(job_id="J", fit_explanation="fits", missing_skills=[]) for j in retrieved}
+
+    monkeypatch.setattr(rag, "explain", fake_explain)
+    first = rag.match(PY_RESUME, top_k=2)
+    second = rag.match(PY_RESUME, top_k=2)
+
+    assert len(calls) == 1
+    assert first["cached"] is False and second["cached"] is True
+    assert second["llm_status"] == "ok"
+    assert second["results"] == first["results"]
+
+
+def test_failed_llm_results_are_not_cached(indexed_jobs, monkeypatch):
+    _llm_env(monkeypatch)
+    calls = []
+
+    def flaky(_resume, retrieved):
+        calls.append(1)
+        if len(calls) == 1:
+            raise TimeoutError("slow")
+        return {j["job_id"]: rag.JobExplanation(job_id="J", fit_explanation="ok", missing_skills=[]) for j in retrieved}
+
+    monkeypatch.setattr(rag, "explain", flaky)
+    assert rag.match(PY_RESUME, top_k=2)["llm_status"] == "fallback"
+    retry = rag.match(PY_RESUME, top_k=2)
+    assert retry["llm_status"] == "ok" and retry["cached"] is False
+    assert len(calls) == 2
