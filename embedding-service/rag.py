@@ -85,30 +85,88 @@ def build_where(filters: dict | None) -> dict | None:
     return {"$and": conditions}
 
 
-def retrieve(resume_text: str, top_k: int, filters: dict | None) -> list[dict]:
-    """Top-k jobs from Chroma, best first. similarity = 1 - cosine distance."""
+RETRIEVAL_MODE = os.getenv("RETRIEVAL_MODE", "hybrid").strip().lower()  # "hybrid" or "vector"
+RRF_K = 60  # standard Reciprocal Rank Fusion constant; stops rank #1 from dominating
+
+
+def rrf(rankings: list[list[str]], k: int = RRF_K) -> list[str]:
+    """Reciprocal Rank Fusion: each list gives an item 1 / (k + rank), the scores are
+    added up, and items are sorted by total. Only positions matter, so we never have to
+    compare a cosine score with a BM25 score (they are on different scales)."""
+    scores: dict[str, float] = {}
+    for ranking in rankings:
+        seen = set()
+        for rank, item in enumerate(ranking, start=1):
+            if item in seen:
+                continue
+            seen.add(item)
+            scores[item] = scores.get(item, 0.0) + 1.0 / (k + rank)
+    return sorted(scores, key=lambda item: (-scores[item], item))
+
+
+def _to_job(job_id: str, doc: str | None, meta: dict, similarity: float) -> dict:
+    return {
+        "job_id": job_id,
+        "title": meta.get("title", ""),
+        "company": meta.get("company", ""),
+        "url": meta.get("url", ""),
+        "location": meta.get("location", ""),
+        "tags": [t for t in meta.get("tags_display", "").split(", ") if t],
+        "similarity": round(similarity, 4),
+        "document": doc or "",
+    }
+
+
+def _cosine(a: list[float], b: list[float]) -> float:
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    denom = np.linalg.norm(a) * np.linalg.norm(b)
+    return float(a @ b / denom) if denom else 0.0
+
+
+def retrieve(resume_text: str, top_k: int, filters: dict | None, mode: str | None = None) -> list[dict]:
+    """Top-k jobs, best first.
+
+    vector: ChromaDB nearest neighbours by cosine similarity.
+    hybrid: a bigger candidate pool from the vector search plus a BM25 keyword
+            ranking over the jobs that pass the same filters, merged with RRF.
+    In both modes `similarity` is the cosine similarity (1 - Chroma's distance),
+    because a fused rank score isn't a meaningful percentage.
+    """
+    mode = (mode or RETRIEVAL_MODE).lower()
     collection = vector_store.get_collection()
-    if collection.count() == 0:
+    total = collection.count()
+    if total == 0:
         return []
+
+    where = build_where(filters)
+    query_vector = embed_resume(resume_text)
+    pool = top_k if mode == "vector" else min(total, max(top_k * 5, 50))
     res = collection.query(
-        query_embeddings=[embed_resume(resume_text)],
-        n_results=top_k,
-        where=build_where(filters),
+        query_embeddings=[query_vector],
+        n_results=pool,
+        where=where,
         include=["documents", "metadatas", "distances"],
     )
-    jobs = []
-    for job_id, doc, meta, dist in zip(res["ids"][0], res["documents"][0], res["metadatas"][0], res["distances"][0]):
-        jobs.append({
-            "job_id": job_id,
-            "title": meta.get("title", ""),
-            "company": meta.get("company", ""),
-            "url": meta.get("url", ""),
-            "location": meta.get("location", ""),
-            "tags": [t for t in meta.get("tags_display", "").split(", ") if t],
-            "similarity": round(1 - dist, 4),
-            "document": doc or "",
-        })
-    return jobs
+    by_id = {
+        job_id: _to_job(job_id, doc, meta, 1 - dist)
+        for job_id, doc, meta, dist in zip(res["ids"][0], res["documents"][0], res["metadatas"][0], res["distances"][0])
+    }
+    vector_ranking = res["ids"][0]
+    if mode == "vector":
+        return [by_id[i] for i in vector_ranking[:top_k]]
+
+    allowed = None if where is None else set(collection.get(where=where, include=[])["ids"])
+    keyword_ranking = vector_store.get_bm25().search(resume_text, k=pool, allowed_ids=allowed)
+    chosen = rrf([vector_ranking, keyword_ranking])[:top_k]
+
+    # Jobs found only by keyword search aren't in the vector results: fetch them
+    # and compute their cosine similarity so every result has a comparable score.
+    missing = [i for i in chosen if i not in by_id]
+    if missing:
+        extra = collection.get(ids=missing, include=["documents", "metadatas", "embeddings"])
+        for job_id, doc, meta, emb in zip(extra["ids"], extra["documents"], extra["metadatas"], extra["embeddings"]):
+            by_id[job_id] = _to_job(job_id, doc, meta, _cosine(query_vector, emb))
+    return [by_id[i] for i in chosen if i in by_id]
 
 
 # ---------- 2. Generation (LLM explanations) ----------

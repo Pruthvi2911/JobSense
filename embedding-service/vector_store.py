@@ -12,6 +12,7 @@ import re
 import chromadb
 
 import embeddings
+from bm25_index import BM25Index
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,7 @@ MAX_DOC_CHARS = 1500
 
 _client = None
 _collection = None
+_bm25: BM25Index | None = None
 
 
 def get_collection():
@@ -39,6 +41,17 @@ def get_collection():
         )
         logger.info(f"Chroma collection '{COLLECTION_NAME}' ready at {path} ({_collection.count()} items)")
     return _collection
+
+
+def get_bm25() -> BM25Index:
+    """The keyword index over the same documents, built from Chroma on first use."""
+    global _bm25
+    if _bm25 is None:
+        _bm25 = BM25Index()
+        stored = get_collection().get(include=["documents"])
+        _bm25.rebuild(dict(zip(stored["ids"], (d or "" for d in stored["documents"]))))
+        logger.info(f"BM25 keyword index built ({len(_bm25)} jobs)")
+    return _bm25
 
 
 def embed_many(texts: list[str]) -> list[list[float]]:
@@ -91,4 +104,14 @@ def upsert_jobs(jobs: list[dict]) -> int:
         documents=docs,
         metadatas=[build_metadata(j) for j in jobs],
     )
+    get_bm25().upsert({j["job_id"]: doc for j, doc in zip(jobs, docs)})
     return len(jobs)
+
+
+def delete_jobs(ids: list[str]) -> int:
+    """Remove jobs from Chroma and the keyword index. Unknown ids are ignored."""
+    if not ids:
+        return 0
+    get_collection().delete(ids=ids)
+    get_bm25().delete(ids)
+    return len(ids)

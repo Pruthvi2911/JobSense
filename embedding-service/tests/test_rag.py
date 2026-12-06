@@ -195,3 +195,57 @@ def test_failed_llm_results_are_not_cached(indexed_jobs, monkeypatch):
     retry = rag.match(PY_RESUME, top_k=2)
     assert retry["llm_status"] == "ok" and retry["cached"] is False
     assert len(calls) == 2
+
+
+# ---------- hybrid retrieval ----------
+
+import vector_store  # noqa: E402
+from conftest import make_job  # noqa: E402
+
+
+def test_rrf_worked_example():
+    # Same numbers as the table in docs/how-it-works.md: B is near the top of both lists.
+    assert rag.rrf([["A", "B", "C"], ["B", "X", "A"]]) == ["B", "A", "X", "C"]
+
+
+def test_rrf_ignores_duplicates_within_a_list():
+    assert rag.rrf([["A", "A", "B"]]) == ["A", "B"]
+
+
+def _terraform_jobs(collection):
+    jobs = [
+        make_job("py1", "Python Developer", "python django"),
+        make_job("py2", "Django Engineer", "django python"),
+        make_job("py3", "Backend Python Engineer", "python python django"),
+        # Its text points at "sales" for the fake model, so vector search ranks it last,
+        # but it is the only job that mentions the rare skill "terraform".
+        make_job("tf", "Sales Engineer", "sales sales marketing terraform terraform"),
+    ]
+    vector_store.upsert_jobs(jobs)
+
+
+TF_RESUME = "python django terraform terraform terraform"
+
+
+def test_hybrid_surfaces_keyword_match_vector_misses(collection):
+    _terraform_jobs(collection)
+    vector_ids = [j["job_id"] for j in rag.retrieve(TF_RESUME, 3, None, mode="vector")]
+    hybrid_ids = [j["job_id"] for j in rag.retrieve(TF_RESUME, 3, None, mode="hybrid")]
+    assert "tf" not in vector_ids
+    assert "tf" in hybrid_ids
+
+
+def test_hybrid_applies_filters(indexed_jobs):
+    assert [j["job_id"] for j in rag.retrieve(PY_RESUME, 3, {"tags": ["react"]}, mode="hybrid")] == ["fe"]
+    assert [j["job_id"] for j in rag.retrieve(PY_RESUME, 3, {"location": "berlin"}, mode="hybrid")] == ["sl"]
+
+
+def test_similarity_is_cosine_in_hybrid(collection):
+    _terraform_jobs(collection)
+    cosine = {j["job_id"]: j["similarity"] for j in rag.retrieve(TF_RESUME, 4, None, mode="vector")}
+    for job in rag.retrieve(TF_RESUME, 4, None, mode="hybrid"):
+        assert abs(job["similarity"] - cosine[job["job_id"]]) < 1e-4
+
+
+def test_hybrid_is_the_default_mode():
+    assert rag.RETRIEVAL_MODE == "hybrid"

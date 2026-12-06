@@ -45,6 +45,7 @@ def collection(monkeypatch):
         name=f"jobs_{uuid.uuid4().hex}", metadata={"hnsw:space": "cosine"}, embedding_function=None
     )
     monkeypatch.setattr(vector_store, "_collection", col)
+    monkeypatch.setattr(vector_store, "_bm25", None)  # keyword index is rebuilt from this collection
     return col
 
 
