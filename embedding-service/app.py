@@ -120,6 +120,27 @@ def index_jobs_bulk(payload: BulkJobsIn):
     return {"indexed": n, "count": vector_store.get_collection().count()}
 
 
+class DeleteIn(BaseModel):
+    ids: list[str]
+
+
+@app.post("/index/delete")
+def delete_jobs(payload: DeleteIn):
+    """Remove jobs (expired, or deleted from MongoDB) from ChromaDB and the keyword index."""
+    try:
+        deleted = vector_store.delete_jobs(payload.ids)
+    except Exception:
+        logger.exception("Deleting %d jobs from the index failed.", len(payload.ids))
+        raise HTTPException(status_code=500, detail="Delete failed. Check service logs.")
+    return {"deleted": deleted, "count": vector_store.get_collection().count()}
+
+
+@app.get("/index/ids")
+def index_ids():
+    """Every job id in ChromaDB, so Node can find jobs that are missing or orphaned."""
+    return {"ids": vector_store.get_collection().get(include=[])["ids"]}
+
+
 @app.get("/index/stats")
 def index_stats():
     """How many jobs are in ChromaDB."""

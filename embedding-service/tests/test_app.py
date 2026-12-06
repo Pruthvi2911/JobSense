@@ -114,3 +114,30 @@ def test_match_default_top_k_is_10(client, monkeypatch):
     monkeypatch.setattr(rag, "match", lambda text, top_k, filters: seen.update(top_k=top_k) or {"llm_status": "fallback", "results": []})
     client.post("/match", json={"resume_text": "cv text"})
     assert seen["top_k"] == 10
+
+
+# ---------- index maintenance ----------
+
+def _job(job_id, title="Python Developer", description="python django"):
+    return {"job_id": job_id, "title": title, "company": "Acme", "url": f"https://x.test/{job_id}", "description": description}
+
+
+def test_index_ids_lists_every_indexed_job(client, collection):
+    client.post("/index/bulk", json={"jobs": [_job("a"), _job("b"), _job("c")]})
+    assert sorted(client.get("/index/ids").json()["ids"]) == ["a", "b", "c"]
+
+
+def test_index_delete_removes_from_chroma_and_keyword_index(client, collection):
+    import vector_store
+
+    client.post("/index/bulk", json={"jobs": [_job("a"), _job("b", "Terraform Engineer", "terraform")]})
+    res = client.post("/index/delete", json={"ids": ["b", "does-not-exist"]})
+    assert res.status_code == 200
+    assert res.json()["count"] == 1
+    assert client.get("/index/ids").json()["ids"] == ["a"]
+    assert vector_store.get_bm25().search("terraform", k=5) == []
+
+
+def test_index_delete_with_no_ids_is_a_noop(client, collection):
+    client.post("/index/bulk", json={"jobs": [_job("a")]})
+    assert client.post("/index/delete", json={"ids": []}).json() == {"deleted": 0, "count": 1}
