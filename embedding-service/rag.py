@@ -112,6 +112,7 @@ def _to_job(job_id: str, doc: str | None, meta: dict, similarity: float) -> dict
         "url": meta.get("url", ""),
         "location": meta.get("location", ""),
         "tags": [t for t in meta.get("tags_display", "").split(", ") if t],
+        "posted_date": int(meta.get("posted_date") or 0),
         "similarity": round(similarity, 4),
         "document": doc or "",
     }
@@ -301,6 +302,7 @@ def match(resume_text: str, top_k: int = 10, filters: dict | None = None) -> dic
             "url": job["url"],
             "location": job["location"],
             "tags": job["tags"],
+            "posted_date": job["posted_date"],
             "similarity": job["similarity"],
             "fit_explanation": exp.fit_explanation.strip() if exp else None,
             "missing_skills": grounded_missing_skills(exp.missing_skills, job["document"]) if exp else [],

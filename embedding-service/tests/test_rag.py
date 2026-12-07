@@ -162,6 +162,12 @@ def test_match_reports_timings(indexed_jobs):
     assert out["cached"] is False
 
 
+def test_match_results_include_posted_date(indexed_jobs):
+    out = rag.match(PY_RESUME, top_k=3)
+    posted = {j["job_id"]: j["posted_date"] for j in out["results"]}
+    assert posted == {"py": 1_700_000_000, "fe": 1_800_000_000, "sl": 1_700_000_000}
+
+
 def test_match_uses_cache_on_repeat(indexed_jobs, monkeypatch):
     _llm_env(monkeypatch)
     calls = []
