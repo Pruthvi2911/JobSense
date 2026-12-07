@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 // Must load before any routes are defined, so errors thrown in async handlers
 // reach the error handler instead of crashing the process.
@@ -11,10 +13,16 @@ const { createLimiter } = require('./middlewares/rateLimits');
 const requestId = require('./middlewares/requestId');
 const v1ApiRoutes = require('./routes');
 
+const BUILT_FRONTEND = path.resolve(__dirname, '..', '..', 'frontend', 'dist');
+
+/** In production, Express also serves the built React app (one service to deploy). */
+const defaultFrontendDir = () =>
+  config.env === 'production' && fs.existsSync(path.join(BUILT_FRONTEND, 'index.html')) ? BUILT_FRONTEND : null;
+
 /**
  * Builds the Express app. `overrides` exists so tests can use tiny rate limits
  * or turn on proxy mode without touching the shared config.
- * @param {{ trustProxy?: number|boolean, rateLimits?: { upload?: object, match?: object } }} [overrides]
+ * @param {{ trustProxy?: number|boolean, rateLimits?: { upload?: object, match?: object }, frontendDir?: string|null }} [overrides]
  */
 const createApp = (overrides = {}) => {
   const app = express();
@@ -43,9 +51,12 @@ const createApp = (overrides = {}) => {
     next();
   });
 
-  app.get('/', (req, res) => {
-    res.send(`JobSense Backend API is running in ${config.env} mode.`);
-  });
+  const frontendDir = overrides.frontendDir !== undefined ? overrides.frontendDir : defaultFrontendDir();
+  if (!frontendDir) {
+    app.get('/', (req, res) => {
+      res.send(`JobSense Backend API is running in ${config.env} mode.`);
+    });
+  }
 
   app.get('/health', (req, res) => {
     res.status(200).json({ status: 'healthy', timestamp: new Date().toISOString() });
@@ -54,6 +65,15 @@ const createApp = (overrides = {}) => {
   app.use('/api/v1/resume/upload', createLimiter(limits.upload));
   app.use('/api/v1/match', createLimiter(limits.match));
   app.use('/api/v1', v1ApiRoutes);
+
+  if (frontendDir) {
+    app.use(express.static(frontendDir));
+    // Any other page GET gets the app shell. API paths and missing assets fall through to the JSON 404.
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api/') || req.path.startsWith('/assets/')) return next();
+      res.sendFile(path.join(frontendDir, 'index.html'));
+    });
+  }
 
   // 404 for anything unmatched; must come before the error handlers
   app.use((req, res, next) => {
