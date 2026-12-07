@@ -1,77 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>JobSense - AI Job Matcher</title>
-    <!-- Using Pico.css for quick, clean styling - REMOVE IF YOU PREFER YOUR OWN CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css"/>
-    <link rel="stylesheet" href="style.css"> <!-- Your custom styles (can override Pico or be standalone) -->
-</head>
-<body>
-    <!-- Add this button, for example, right after the opening <body> tag -->
-    <button id="theme-toggle" aria-label="Toggle theme" style="position: fixed; top: 1rem; right: 1rem; z-index: 1000;">🌙</button>
-    <main class="container">
-        <header style="text-align: center; margin-bottom: 2rem;">
-        <h1>JobSense</h1>
-        <p><em>AI-Powered Job Matching</em></p>
-            <p id="autoJobFetchStatus" class="status-message" style="font-size: 0.8em; min-height: 1.2em;">
-                <span class="spinner" style="display:none;"></span>
-                <span class="status-text"></span>
-            </p>
-        </header>
-    <!--
-        <section id="scraper-section" class="card">
-            <header>
-                <h2>Job Data Management</h2>
-            </header>
-            <button id="scrapeJobsBtn" aria-busy="false">Fetch/Update Jobs from RemoteOK API</button>
-            <p id="scrapeStatus" class="status-message"></p>
-        </section>
-    -->
-
-        <section id="resume-section" class="card">
-            <header>
-                <h2>Step 1: Upload Your Resume (PDF)</h2>
-            </header>
-            <form id="resumeUploadForm">
-                <label for="resumeFile">Choose PDF file:</label>
-                <input type="file" id="resumeFile" name="resumeFile" accept=".pdf" required>
-                <button type="submit" id="uploadBtn" aria-busy="false">Upload & Process Resume</button>
-            </form>
-            <p id="resumeProcessStatus" class="status-message"></p>
-            <details id="parsedResumeDetails" style="display:none; margin-top: 1em;">
-                <summary>View Parsed Resume Text</summary>
-                <pre id="parsedResumeText"></pre>
-            </details>
-        </section>
-
-        <section id="matching-section" class="card" style="display:none;">
-             <header>
-                <h2>Step 2: Find Matching Jobs</h2>
-            </header>
-            <p>Based on your uploaded resume. Filters are optional.</p>
-            <div class="grid">
-                <label for="filterTags">Tags (comma separated)
-                    <input type="text" id="filterTags" placeholder="e.g. python, react">
-                </label>
-                <label for="filterPostedAfter">Posted after
-                    <input type="date" id="filterPostedAfter">
-                </label>
-            </div>
-            <button id="matchJobsBtn" aria-busy="false" disabled>Match Jobs</button>
-            <p id="matchingStatus" class="status-message"></p>
-        </section>
-
-        <section id="results-section">
-            <h2>Matched Jobs</h2>
-            <div id="jobResults" class="grid">
-                <!-- Matched jobs will be appended here by script.js -->
-                <p class="placeholder-text">Upload a resume and click "Match Jobs" to see results.</p>
-            </div>
-        </section>
-    </main>
-
-    <script src="script.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="JobSense matches your resume against live remote jobs and explains why each one fits." />
+    <title>JobSense: remote jobs your resume is actually good for</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>
