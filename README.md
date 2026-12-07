@@ -3,7 +3,7 @@
 Upload a resume (PDF) and get remote jobs that fit it, with an explanation of why each one matches and which skills you're missing.
 
 ```
-frontend (HTML/JS) ──► node-backend (Express, MongoDB) ──► embedding-service (FastAPI)
+frontend (React)   ──► node-backend (Express, MongoDB) ──► embedding-service (FastAPI)
                           │  jobs + resumes                    ├─ sentence-transformers (all-MiniLM-L6-v2)
                           │                                    ├─ ChromaDB (job vectors + metadata)
                           └─ scrapes RemoteOK                  └─ LLM (any OpenAI-compatible API)
@@ -40,9 +40,13 @@ npm install
 npm run dev
 npm run backfill-index      # once, to index jobs already in MongoDB
 
-# frontend
-cd frontend && npx serve -l 5501
+# frontend (React + Vite; proxies /api to the backend on :3000)
+cd frontend
+npm install
+npm run dev                 # http://localhost:5173
 ```
+
+In production, `npm run build` in `frontend/` and start the backend with `NODE_ENV=production`: Express serves the built app and the API from one port.
 
 On Windows, `start_dev_services.bat` starts all three once dependencies are installed.
 
@@ -50,10 +54,11 @@ On Windows, `start_dev_services.bat` starts all three once dependencies are inst
 
 ```bash
 cd node-backend && npm test
+cd frontend && npm test
 cd embedding-service && pip install -r requirements-dev.txt && pytest
 ```
 
-Neither suite needs MongoDB, the real embedding model or an LLM key. The Python tests run ChromaDB in memory with a small fake embedding model, so retrieval and filtering are tested for real. The LLM is stubbed.
+None of the suites needs MongoDB, the real embedding model or an LLM key. The Python tests run ChromaDB in memory with a small fake embedding model, so retrieval and filtering are tested for real. The LLM is stubbed. The frontend tests (Vitest + Testing Library) mock the API at `fetch`.
 
 ## Retrieval eval
 
