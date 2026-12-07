@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { getRecent, getStats, matchJobs, uploadResume } from './api.js';
 import { load, save } from './storage.js';
 import { initialState, reducer } from './state.js';
@@ -44,8 +44,11 @@ export default function App() {
   const [recent, setRecent] = useState([]);
   const latest = useRef(0); // id of the newest request; older replies are ignored
   const lastFile = useRef(null);
+  // Latest state for the async handlers below, so they don't act on a stale render's copy.
   const stateRef = useRef(state);
-  stateRef.current = state;
+  useLayoutEffect(() => {
+    stateRef.current = state;
+  });
 
   useEffect(() => {
     getStats().then(setStats).catch(() => {});

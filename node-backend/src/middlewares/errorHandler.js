@@ -30,7 +30,6 @@ const errorConverter = (err, req, res, next) => {
 };
 
 // Main error handling middleware
-// eslint-disable-next-line no-unused-vars
 const errorHandler = (err, req, res, next) => {
   let { statusCode, message } = err;
 

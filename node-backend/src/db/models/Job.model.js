@@ -1,5 +1,4 @@
 const mongoose = require('mongoose');
-const logger = require('../../utils/logger'); // For potential logging during schema methods
 
 const jobSchema = new mongoose.Schema(
   {

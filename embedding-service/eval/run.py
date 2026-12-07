@@ -46,8 +46,10 @@ def main() -> None:
     rows, per_resume = [], {}
     for mode in MODES:
         ranked = [[j["job_id"] for j in rag.retrieve(resumes[n], TOP_K, None, mode=mode)] for n in names]
-        rows.append((mode, hit_rate_at_k(ranked, relevant, 5), recall_at_k(ranked, relevant, 10), mrr(ranked, relevant, 10)))
-        per_resume[mode] = [mrr([r], [rel], 10) for r, rel in zip(ranked, relevant)]
+        rows.append(
+            (mode, hit_rate_at_k(ranked, relevant, 5), recall_at_k(ranked, relevant, 10), mrr(ranked, relevant, 10))
+        )
+        per_resume[mode] = [mrr([r], [rel], 10) for r, rel in zip(ranked, relevant, strict=True)]
 
     lines = [
         "# Retrieval eval results",
@@ -65,7 +67,7 @@ def main() -> None:
         "|---|---|" + "---|" * len(MODES),
         *[
             f"| {n} | {len(rel)} | " + " | ".join(f"{per_resume[m][i]:.2f}" for m in MODES) + " |"
-            for i, (n, rel) in enumerate(zip(names, relevant))
+            for i, (n, rel) in enumerate(zip(names, relevant, strict=True))
         ],
         "",
     ]

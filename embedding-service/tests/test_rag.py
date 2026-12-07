@@ -205,8 +205,9 @@ def test_failed_llm_results_are_not_cached(indexed_jobs, monkeypatch):
 
 # ---------- hybrid retrieval ----------
 
-import vector_store  # noqa: E402
 from conftest import make_job  # noqa: E402
+
+import vector_store  # noqa: E402
 
 
 def test_rrf_worked_example():

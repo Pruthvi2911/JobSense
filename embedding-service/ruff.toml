@@ -1,0 +1,12 @@
+line-length = 120
+target-version = "py310"
+
+[lint]
+# pyflakes, pycodestyle, import order, bugbear, pyupgrade
+select = ["F", "E", "W", "I", "B", "UP"]
+
+[lint.per-file-ignores]
+# The role-family table reads best as one rule per line.
+"eval/families.py" = ["E501"]
+# Tests stub functions inline; long one-liners there are clearer than wrapped ones.
+"tests/*" = ["E501"]

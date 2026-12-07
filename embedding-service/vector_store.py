@@ -49,7 +49,7 @@ def get_bm25() -> BM25Index:
     if _bm25 is None:
         _bm25 = BM25Index()
         stored = get_collection().get(include=["documents"])
-        _bm25.rebuild(dict(zip(stored["ids"], (d or "" for d in stored["documents"]))))
+        _bm25.rebuild(dict(zip(stored["ids"], (d or "" for d in stored["documents"]), strict=True)))
         logger.info(f"BM25 keyword index built ({len(_bm25)} jobs)")
     return _bm25
 
@@ -104,7 +104,7 @@ def upsert_jobs(jobs: list[dict]) -> int:
         documents=docs,
         metadatas=[build_metadata(j) for j in jobs],
     )
-    get_bm25().upsert({j["job_id"]: doc for j, doc in zip(jobs, docs)})
+    get_bm25().upsert({j["job_id"]: doc for j, doc in zip(jobs, docs, strict=True)})
     return len(jobs)
 
 

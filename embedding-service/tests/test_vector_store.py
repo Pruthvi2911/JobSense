@@ -1,5 +1,6 @@
-import vector_store
 from conftest import make_job
+
+import vector_store
 
 
 def test_tag_key_slugifies_and_rejects_empty():

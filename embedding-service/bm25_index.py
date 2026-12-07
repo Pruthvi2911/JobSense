@@ -69,7 +69,7 @@ class BM25Index:
         ranked = sorted(
             (
                 (score, job_id)
-                for job_id, score in zip(self._ids, scores)
+                for job_id, score in zip(self._ids, scores, strict=True)
                 if score > 0 and (allowed_ids is None or job_id in allowed_ids)
             ),
             key=lambda pair: (-pair[0], pair[1]),  # ties broken by id so results are stable

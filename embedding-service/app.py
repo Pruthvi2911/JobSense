@@ -77,7 +77,7 @@ def embed_text(payload: TextPayload):
         vector = embeddings.get_embedding(payload.text)
     except Exception:
         logger.exception("Embedding generation failed.")
-        raise HTTPException(status_code=503, detail="Embedding model unavailable. Check service logs.")
+        raise HTTPException(status_code=503, detail="Embedding model unavailable. Check service logs.") from None
     return EmbeddingResponse(embedding=vector, dimension=len(vector), model_name=embeddings.MODEL_NAME)
 
 
@@ -105,7 +105,7 @@ def index_job(job: JobIn):
         vector_store.upsert_jobs([job.model_dump()])
     except Exception:
         logger.exception("Indexing job %s failed.", job.job_id)
-        raise HTTPException(status_code=500, detail="Indexing failed. Check service logs.")
+        raise HTTPException(status_code=500, detail="Indexing failed. Check service logs.") from None
     return {"indexed": 1, "count": vector_store.get_collection().count()}
 
 
@@ -116,7 +116,7 @@ def index_jobs_bulk(payload: BulkJobsIn):
         n = vector_store.upsert_jobs([j.model_dump() for j in payload.jobs])
     except Exception:
         logger.exception("Bulk indexing of %d jobs failed.", len(payload.jobs))
-        raise HTTPException(status_code=500, detail="Bulk indexing failed. Check service logs.")
+        raise HTTPException(status_code=500, detail="Bulk indexing failed. Check service logs.") from None
     return {"indexed": n, "count": vector_store.get_collection().count()}
 
 
@@ -131,7 +131,7 @@ def delete_jobs(payload: DeleteIn):
         deleted = vector_store.delete_jobs(payload.ids)
     except Exception:
         logger.exception("Deleting %d jobs from the index failed.", len(payload.ids))
-        raise HTTPException(status_code=500, detail="Delete failed. Check service logs.")
+        raise HTTPException(status_code=500, detail="Delete failed. Check service logs.") from None
     return {"deleted": deleted, "count": vector_store.get_collection().count()}
 
 
@@ -171,7 +171,7 @@ def match_resume(payload: MatchIn):
         return rag.match(payload.resume_text, payload.top_k, filters)
     except Exception:
         logger.exception("/match failed.")
-        raise HTTPException(status_code=500, detail="Matching failed. Check service logs.")
+        raise HTTPException(status_code=500, detail="Matching failed. Check service logs.") from None
 
 
 # ---------- Health ----------
