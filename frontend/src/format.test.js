@@ -35,6 +35,9 @@ describe('format', () => {
     expect(displayLocation('remote, eu')).toBe('Remote, EU');
     expect(displayLocation('worldwide')).toBe('Worldwide');
     expect(displayLocation('')).toBe('Remote');
+    expect(displayLocation('san francisco')).toBe('San Francisco');
+    expect(displayLocation('us only')).toBe('US Only');
+    expect(displayLocation('usa, emea')).toBe('USA, EMEA');
   });
 
   test('safeUrl only allows http and https', () => {

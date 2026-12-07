@@ -34,13 +34,15 @@ export function firstSentence(text) {
   return (m ? m[0] : text).trim();
 }
 
-/** "remote, eu" → "Remote, Eu" is wrong for acronyms, so only the first letter of each part is raised. */
+// The AI service stores locations lowercased. Short region codes go back to capitals.
+const UPPER = new Set(['us', 'uk', 'eu', 'usa', 'emea', 'apac', 'latam', 'utc']);
+
+/** "remote, eu" → "Remote, EU"; "san francisco" → "San Francisco". */
 export function displayLocation(location) {
   if (!location) return 'Remote';
-  return location
-    .split(/,\s*/)
-    .map((part) => (part.length <= 3 ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1)))
-    .join(', ');
+  return location.replace(/[a-z]+/gi, (w) =>
+    UPPER.has(w.toLowerCase()) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1)
+  );
 }
 
 /** Only http(s) links are rendered, so a scraped "javascript:" URL can never run. */
