@@ -17,20 +17,20 @@ echo Waiting for Node.js backend...
 timeout /t 7 /nobreak > nul
 echo.
 
-echo Starting Frontend Server on port 5501...
-start "Frontend Server" cmd /c "cd frontend && npx serve -l 5501 && pause"
+echo Starting Frontend (Vite) on port 5173...
+start "Frontend" cmd /c "cd frontend && npm run dev && pause"
 echo Waiting for Frontend server...
 timeout /t 3 /nobreak > nul
 echo.
 
 echo Opening JobSense in your default browser...
-start http://localhost:5501
+start http://localhost:5173
 
 echo.
 echo JobSense services initiated.
 echo - Python on http://localhost:8001
 echo - Node.js on http://localhost:3000
-echo - Frontend on http://localhost:5501
+echo - Frontend on http://localhost:5173 (open this one)
 echo.
 echo To stop services, close each of the new command prompt windows MANUALLY.
 echo This main window will close after you press a key if all went well.

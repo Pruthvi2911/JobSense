@@ -1,5 +1,7 @@
 # JobSense
 
+[![CI](https://github.com/Pruthvi2911/JobSense/actions/workflows/ci.yml/badge.svg?branch=cleanup/rag-upgrade)](https://github.com/Pruthvi2911/JobSense/actions/workflows/ci.yml)
+
 Upload a resume (PDF) and get remote jobs that fit it, with an explanation of why each one matches and which skills you're missing.
 
 ```
@@ -21,7 +23,19 @@ frontend (React)   ──► node-backend (Express, MongoDB) ──► embedding
 
 **Measured, not assumed.** On a frozen eval of 211 real jobs and 20 test resumes, hybrid retrieval scores MRR@10 0.81 vs 0.73 for vector-only, and hit rate@5 0.95 vs 0.90. Details, the per-resume breakdown and where hybrid is worse: [`docs/how-it-works.md`](docs/how-it-works.md#6-measuring-it) and [`embedding-service/eval/`](embedding-service/eval/).
 
+## Quick start (Docker)
+
+```bash
+cp .env.example .env        # optional: add an LLM key for the "why it fits" explanations
+docker compose up --build   # then open http://localhost:3000
+```
+
+This starts three containers: `web` (Express serving the API and the React app), `ai` (FastAPI, embeddings, ChromaDB) and `mongo`. On first start the database is empty, so `web` scrapes Remote OK straight away and every 6 hours after that. Jobs and the search index live in Docker volumes, so they survive restarts.
+
+**Hosting:** any machine or service that runs Docker Compose. The `ai` container needs about 1 GB of RAM (it holds the embedding model) and runs one worker on purpose, because the keyword index lives in its memory. Keep both volumes persistent. Every setting is in [`.env.example`](.env.example); the API is documented in [`docs/api.md`](docs/api.md).
+
 ## Running locally
+
 
 Prerequisites: Node 18+, Python 3.10+, MongoDB on `localhost:27017`, and optionally an LLM API key.
 
@@ -48,7 +62,7 @@ npm run dev                 # http://localhost:5173
 
 In production, `npm run build` in `frontend/` and start the backend with `NODE_ENV=production`: Express serves the built app and the API from one port.
 
-On Windows, `start_dev_services.bat` starts all three once dependencies are installed.
+On Windows, `start_dev_services.bat` starts all three (MongoDB must already be running) once dependencies are installed.
 
 ## Tests
 
@@ -57,6 +71,8 @@ cd node-backend && npm test
 cd frontend && npm test
 cd embedding-service && pip install -r requirements-dev.txt && pytest
 ```
+
+Lint with `npm run lint` (in `frontend/` and `node-backend/`) and `ruff check .` (in `embedding-service/`). CI runs all of this, plus both Docker builds, on every push.
 
 None of the suites needs MongoDB, the real embedding model or an LLM key. The Python tests run ChromaDB in memory with a small fake embedding model, so retrieval and filtering are tested for real. The LLM is stubbed. The frontend tests (Vitest + Testing Library) mock the API at `fetch`.
 

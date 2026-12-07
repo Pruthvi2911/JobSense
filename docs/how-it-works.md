@@ -1,7 +1,5 @@
 # How JobSense works
 
-> Sections marked **(planned)** describe work that isn't built yet. Everything else describes the code on this branch.
-
 JobSense reads your resume, finds the remote jobs that fit it best, and explains each match: why it fits, and which skills the job asks for that your resume doesn't show.
 
 Under the hood it's **RAG (Retrieval-Augmented Generation)**: first *retrieve* the most relevant jobs with search, then have an LLM *generate* explanations using only those jobs' text. The LLM never picks the jobs. Search does, and the LLM only explains what search found.
@@ -22,7 +20,7 @@ There are three services:
 
 | Service | Job | Tech |
 |---|---|---|
-| `frontend` | What you see | React + Vite *(planned; currently plain HTML/JS)* |
+| `frontend` | What you see | React + Vite |
 | `node-backend` | Public API, scraping, MongoDB, PDF parsing | Express, Mongoose, pdf-parse |
 | `embedding-service` | Everything AI: embeddings, vector search, LLM | FastAPI, sentence-transformers, ChromaDB, LangChain |
 
