@@ -1,0 +1,50 @@
+# Whole app: docker compose up --build, then open http://localhost:3000
+# Settings come from .env next to this file (copy .env.example).
+services:
+  web:
+    build:
+      context: .
+      dockerfile: node-backend/Dockerfile
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    environment:
+      MONGO_URI: mongodb://mongo:27017/jobsense
+      AI_SERVICE_URL: http://ai:8001
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+      SCRAPE_INTERVAL_HOURS: ${SCRAPE_INTERVAL_HOURS:-6}
+      JOB_MAX_AGE_DAYS: ${JOB_MAX_AGE_DAYS:-45}
+      RATE_LIMIT_UPLOAD_MAX: ${RATE_LIMIT_UPLOAD_MAX:-10}
+      RATE_LIMIT_MATCH_MAX: ${RATE_LIMIT_MATCH_MAX:-30}
+    depends_on:
+      mongo:
+        condition: service_healthy
+      ai:
+        condition: service_healthy
+    restart: unless-stopped
+
+  ai:
+    build: ./embedding-service
+    environment:
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      RETRIEVAL_MODE: ${RETRIEVAL_MODE:-hybrid}
+    volumes:
+      - chroma_data:/data/chroma
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:7
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
+  chroma_data:

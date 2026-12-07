@@ -1,0 +1,14 @@
+**/node_modules
+**/.env
+**/.venv
+**/venv
+**/__pycache__
+**/.pytest_cache
+**/chroma_data
+frontend/dist
+.git
+.superpowers
+docs
+embedding-service/eval
+embedding-service/tests
+node-backend/test
