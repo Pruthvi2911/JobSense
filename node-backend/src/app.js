@@ -42,7 +42,9 @@ const createApp = (overrides = {}) => {
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
   // One log line per finished request: method, path, status, duration and request id.
+  // Health checks are skipped: load balancers poll them every few seconds.
   app.use((req, res, next) => {
+    if (req.path === '/health') return next();
     const start = process.hrtime.bigint();
     res.on('finish', () => {
       const ms = Number(process.hrtime.bigint() - start) / 1e6;

@@ -86,6 +86,8 @@ const matchJobsController = async (req, res) => {
     success: true,
     message: results.length ? `Found ${results.length} matched jobs.` : 'No matching jobs found for these filters.',
     llmStatus: result.llm_status,
+    cached: Boolean(result.cached),
+    timings: result.timings || null, // { retrieve_ms, llm_ms }: where the time went
     data: results,
   });
 };

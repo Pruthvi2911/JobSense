@@ -312,3 +312,33 @@ test('CORS preflight (OPTIONS) requests do not use up the rate limit', async () 
     await app.close();
   }
 });
+
+// ---------- day 4: deferred fixes ----------
+
+test('a rate limit of 0 turns that limit off', async () => {
+  mock.method(aiClient, 'matchResume', async () => AI_RESULT);
+  const app = await startApp({ rateLimits: { match: { windowMs: 60_000, max: 0 } } });
+  try {
+    for (let i = 0; i < 3; i += 1) {
+      const res = await fetch(`${app.url}/api/v1/match/jobs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resumeText: RESUME_TEXT }),
+      });
+      assert.equal(res.status, 200);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('POST /match/jobs passes timings and cached through from the AI service', async () => {
+  mock.method(aiClient, 'matchResume', async () => ({
+    ...AI_RESULT,
+    timings: { retrieve_ms: 42.1, llm_ms: 900.5 },
+    cached: true,
+  }));
+  const body = await (await postJson('/api/v1/match/jobs', { resumeText: RESUME_TEXT })).json();
+  assert.deepEqual(body.timings, { retrieve_ms: 42.1, llm_ms: 900.5 });
+  assert.equal(body.cached, true);
+});
